@@ -1,7 +1,8 @@
 "use client"
-import { useEffect } from "react"
+import Link from "next/link"
 import ApiStatus from "@/components/ApiStatus"
-import { setLang, useLang } from "@/lib/lang"
+import LanguageSwitch from "@/components/LanguageSwitch"
+import { useLang } from "@/lib/lang"
 
 const MODULES: { en: string; am: string }[] = [
   { en: "Patient registry", am: "ታካሚ ምዝገባ" },
@@ -17,34 +18,11 @@ const MODULES: { en: string; am: string }[] = [
 export default function Home() {
   const { lang, t } = useLang()
 
-  useEffect(() => {
-    document.documentElement.lang = lang
-  }, [lang])
-
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col justify-center px-4 py-10">
       <div className="card space-y-6 p-6 sm:p-10">
-        <div className="flex justify-end gap-2">
-          {(
-            [
-              ["am", "አማርኛ"],
-              ["en", "English"],
-            ] as const
-          ).map(([code, label]) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => setLang(code)}
-              aria-pressed={lang === code}
-              className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${
-                lang === code
-                  ? "border-primary bg-primary text-on-primary"
-                  : "border-border bg-surface hover:border-primary"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex justify-end">
+          <LanguageSwitch />
         </div>
 
         <div className="space-y-2">
@@ -59,7 +37,15 @@ export default function Home() {
           </p>
         </div>
 
-        <ApiStatus />
+        <div className="flex flex-wrap items-center gap-3">
+          <ApiStatus />
+          <Link
+            href="/login"
+            className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-dark"
+          >
+            {t("Sign in", "ይግቡ")}
+          </Link>
+        </div>
 
         <div>
           <h2 className="mb-3 text-sm font-semibold text-ink/60">{t("Planned modules", "የሚገነቡ ክፍሎች")}</h2>
