@@ -1,0 +1,17 @@
+{
+  "name": "hospital-management-system",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Multi-branch hospital and clinic management system (HMIS/ERP)",
+  "scripts": {
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:tools": "docker compose --profile tools up -d pgadmin",
+    "db:migrate": "npm --prefix apps/api run db:migrate",
+    "db:seed": "npm --prefix apps/api run db:seed",
+    "db:studio": "npm --prefix apps/api run db:studio",
+    "api:dev": "npm --prefix apps/api run start:dev",
+    "web:dev": "npm --prefix apps/web run dev",
+    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build"
+  }
+}
