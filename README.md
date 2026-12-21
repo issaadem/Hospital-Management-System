@@ -20,7 +20,7 @@ The interface is Amharic by default with an English switch, and the data is shar
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Foundation: repo, Docker, Prisma, API, web, design tokens, language switch; then login, roles, audit log | in progress |
+| 0 | Foundation: repo, Docker, Prisma, API, web, design tokens, language switch; then login, roles, audit log | done |
 | 1 | Core: patient registry, appointments, OPD and medical record, basic billing | planned |
 | 2 | Clinical: laboratory, inpatient and beds, pharmacy and inventory | planned |
 | 3 | Money and people: finance, insurance claims, HR and payroll | planned |
@@ -62,3 +62,12 @@ Requirements: Node 20.9+, Docker Desktop.
     .github/workflows    CI
 
 The development database password in docker-compose.yml is for local use only. Real environment files are never committed.
+## Authentication and roles
+
+- Login with email and password. The API sets an httpOnly cookie that holds a signed JWT, so the token is not readable by page scripts.
+- Passwords are hashed with bcrypt. Login attempts are rate limited, and unknown emails take the same time as wrong passwords.
+- Ten roles: super admin, branch admin, doctor, nurse, receptionist, pharmacist, lab technician, accountant, HR officer and patient.
+- Branch-level access: a branch admin can only see and create staff in their own branch and cannot create admins.
+- The account is checked on every request, so disabling a user or changing a role takes effect immediately.
+- An audit log records logins, failed logins, and every user or branch created.
+- The first super admin is created by the seed script from SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in the local .env file. Real values are never committed.
