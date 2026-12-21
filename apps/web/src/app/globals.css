@@ -1,26 +1,85 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: #f4f7fc;
+  --color-surface: #ffffff;
+  --color-ink: #1a2042;
+  --color-primary: #2c3269;
+  --color-primary-dark: #1f2452;
+  --color-on-primary: #ffffff;
+  --color-accent: #f2894e;
+  --color-accent-dark: #d9702f;
+  --color-on-accent: #2b1606;
+  --color-border: #e0e7f3;
+  --color-peach: #fde6d8;
+  --color-tile: #ecf1fa;
+  --color-sidebar: #272c64;
+  --color-danger: #d6382f;
+  --color-danger-soft: #fdecea;
+  --color-success: #1d8a5b;
+  --color-success-soft: #e4f6ec;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --color-bg: #0e1122;
+    --color-surface: #171b33;
+    --color-ink: #eceffb;
+    --color-primary: #8c93f2;
+    --color-primary-dark: #7a81e6;
+    --color-on-primary: #10132b;
+    --color-accent: #f59a63;
+    --color-accent-dark: #e4803f;
+    --color-border: #272c4d;
+    --color-peach: #3a2b32;
+    --color-tile: #20254a;
+    --color-sidebar: #141845;
+    --color-danger: #f0786f;
+    --color-danger-soft: #3b1f2b;
+    --color-success: #4cc38a;
+    --color-success-soft: #173528;
   }
 }
 
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-ink: var(--color-ink);
+  --color-primary: var(--color-primary);
+  --color-primary-dark: var(--color-primary-dark);
+  --color-on-primary: var(--color-on-primary);
+  --color-accent: var(--color-accent);
+  --color-accent-dark: var(--color-accent-dark);
+  --color-on-accent: var(--color-on-accent);
+  --color-border: var(--color-border);
+  --color-peach: var(--color-peach);
+  --color-tile: var(--color-tile);
+  --color-sidebar: var(--color-sidebar);
+  --color-danger: var(--color-danger);
+  --color-danger-soft: var(--color-danger-soft);
+  --color-success: var(--color-success);
+  --color-success-soft: var(--color-success-soft);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: "Noto Sans Ethiopic", "Nyala", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  line-height: 1.6;
+}
+
+html:lang(am) body { line-height: 1.75; }
+html:lang(am) :is(h1, h2) { font-weight: 700; }
+html:lang(am) :is(button, label) { font-weight: 600; }
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 2px rgba(26, 32, 66, 0.04), 0 10px 28px -14px rgba(26, 32, 66, 0.16);
+}
+
+:where(a, button):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
