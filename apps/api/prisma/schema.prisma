@@ -372,13 +372,14 @@ model DoctorLeave {
 }
 
 model StockBatch {
-  id           String @id @default(uuid()) @db.Uuid
-  branchId     String @map("branch_id") @db.Uuid
-  drugName     String @map("drug_name")
-  batchNo      String @map("batch_no")
+  id           String  @id @default(uuid()) @db.Uuid
+  branchId     String  @map("branch_id") @db.Uuid
+  drugName     String  @map("drug_name")
+  batchNo      String  @map("batch_no")
   expiry       String
   quantity     Int
-  reorderLevel Int    @map("reorder_level")
+  reorderLevel Int     @map("reorder_level")
+  unitPrice    Decimal @default(0) @map("unit_price") @db.Decimal(12, 2)
 
   @@map("stock_batches")
 }
@@ -386,45 +387,52 @@ model StockBatch {
 model Dispense {
   id                 String   @id @default(uuid()) @db.Uuid
   prescriptionItemId String   @unique @map("prescription_item_id") @db.Uuid
+  branchId           String?  @map("branch_id") @db.Uuid
   drugName           String   @map("drug_name")
   quantity           Int
+  unitPrice          Decimal  @default(0) @map("unit_price") @db.Decimal(12, 2)
+  invoiceId          String?  @map("invoice_id") @db.Uuid
   createdAt          DateTime @default(now()) @map("created_at")
 
   @@map("dispenses")
 }
 
 model Bed {
-  id       String @id @default(uuid()) @db.Uuid
-  branchId String @map("branch_id") @db.Uuid
-  ward     String
-  code     String
+  id        String  @id @default(uuid()) @db.Uuid
+  branchId  String  @map("branch_id") @db.Uuid
+  ward      String
+  code      String
+  dailyRate Decimal @default(0) @map("daily_rate") @db.Decimal(12, 2)
 
   @@unique([branchId, ward, code])
   @@map("beds")
 }
 
 model Admission {
-  id           String    @id @default(uuid()) @db.Uuid
-  branchId     String    @map("branch_id") @db.Uuid
-  patientId    String    @map("patient_id") @db.Uuid
-  bedId        String    @map("bed_id") @db.Uuid
-  reason       String
-  notes        String[]
-  admittedAt   DateTime  @default(now()) @map("admitted_at")
-  dischargedAt DateTime? @map("discharged_at")
+  id            String    @id @default(uuid()) @db.Uuid
+  branchId      String    @map("branch_id") @db.Uuid
+  patientId     String    @map("patient_id") @db.Uuid
+  bedId         String    @map("bed_id") @db.Uuid
+  reason        String
+  notes         String[]
+  admittedAt    DateTime  @default(now()) @map("admitted_at")
+  dischargedAt  DateTime? @map("discharged_at")
+  dischargeNote String?   @map("discharge_note")
+  invoiceId     String?   @map("invoice_id") @db.Uuid
   // Set only while admitted, so one bed and one patient can have one active admission.
-  activeBed     String? @unique @map("active_bed")
-  activePatient String? @unique @map("active_patient")
+  activeBed     String?   @unique @map("active_bed")
+  activePatient String?   @unique @map("active_patient")
 
   @@map("admissions")
 }
 
 model Expense {
-  id       String  @id @default(uuid()) @db.Uuid
-  branchId String  @map("branch_id") @db.Uuid
-  date     String
-  category String
-  amount   Decimal @db.Decimal(12, 2)
+  id          String  @id @default(uuid()) @db.Uuid
+  branchId    String  @map("branch_id") @db.Uuid
+  date        String
+  category    String
+  description String?
+  amount      Decimal @db.Decimal(12, 2)
 
   @@map("expenses")
 }
