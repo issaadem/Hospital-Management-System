@@ -21,9 +21,11 @@ const ALL: RoleCode[] = [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "PHARMACI
 
 export const NAV: { href: string; en: string; am: string; group: "overview" | "clinical" | "ops"; roles: RoleCode[] }[] = [
   { href: "/dashboard", en: "Dashboard", am: "ዳሽቦርድ", group: "overview", roles: ALL },
+  { href: "/analytics", en: "Analytics", am: "ትንታኔ", group: "overview", roles: [...ADMINS, "ACCOUNTANT", "HR_OFFICER", "DOCTOR"] },
   { href: "/patients", en: "Patients", am: "ታካሚዎች", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR", "ACCOUNTANT"] },
   { href: "/appointments", en: "Appointments", am: "ቀጠሮዎች", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR"] },
   { href: "/queue", en: "Queue", am: "ወረፋ", group: "clinical", roles: [...FRONT_DESK, "DOCTOR"] },
+  { href: "/emergency", en: "Emergency", am: "ድንገተኛ", group: "clinical", roles: [...CLINICAL, "RECEPTIONIST", "ACCOUNTANT"] },
   { href: "/records", en: "History & print", am: "ታሪክና ህትመት", group: "clinical", roles: [...new Set([...CLINICAL, ...BILLING])] },
   { href: "/lab", en: "Laboratory", am: "ላብራቶሪ", group: "clinical", roles: [...CLINICAL, "LAB_TECHNICIAN"] },
   { href: "/pharmacy", en: "Pharmacy", am: "ፋርማሲ", group: "clinical", roles: ["SUPER_ADMIN", "BRANCH_ADMIN", "PHARMACIST"] },
@@ -35,6 +37,8 @@ export const NAV: { href: string; en: string; am: string; group: "overview" | "c
 ]
 
 export const MODULES: { id: string; en: string; am: string; roles: RoleCode[]; href?: string }[] = [
+  { id: "analytics", en: "Analytics dashboard", am: "የትንታኔ ዳሽቦርድ", href: "/analytics", roles: [...ADMINS, "ACCOUNTANT", "HR_OFFICER", "DOCTOR"] },
+  { id: "emergency", en: "Emergency / Casualty", am: "ድንገተኛ ህክምና", href: "/emergency", roles: [...CLINICAL, "RECEPTIONIST", "ACCOUNTANT"] },
   { id: "patients", en: "Patients", am: "ታካሚዎች", href: "/patients", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "ACCOUNTANT"] },
   { id: "appointments", en: "Appointments & OPD", am: "ቀጠሮና የተመላላሽ ህክምና", href: "/appointments", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST"] },
   { id: "queue", en: "Live queue", am: "የቀጥታ ወረፋ", href: "/queue", roles: [...FRONT_DESK, "DOCTOR"] },
