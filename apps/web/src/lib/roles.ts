@@ -29,6 +29,7 @@ export const NAV: { href: string; en: string; am: string; roles: RoleCode[] }[] 
   { href: "/inpatient", en: "Inpatient", am: "ተኝቶ ህክምና", roles: CLINICAL },
   { href: "/admin", en: "Admin", am: "አስተዳደር", roles: ["SUPER_ADMIN", "BRANCH_ADMIN"] },
   { href: "/finance", en: "Finance", am: "ፋይናንስ", roles: ["SUPER_ADMIN", "BRANCH_ADMIN", "ACCOUNTANT"] },
+  { href: "/hr", en: "HR & payroll", am: "ሰራተኛና ደመወዝ", roles: ["SUPER_ADMIN", "BRANCH_ADMIN", "HR_OFFICER"] },
   { href: "/lab", en: "Laboratory", am: "ላብራቶሪ", roles: [...CLINICAL, "LAB_TECHNICIAN"] },
   { href: "/billing", en: "Billing", am: "ክፍያና ሂሳብ", roles: BILLING },
 ]

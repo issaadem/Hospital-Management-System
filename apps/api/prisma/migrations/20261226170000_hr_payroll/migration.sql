@@ -1,0 +1,4 @@
+CREATE TABLE "salaries" ("user_id" UUID NOT NULL, "basic" DECIMAL(12,2) NOT NULL, "allowance" DECIMAL(12,2) NOT NULL, CONSTRAINT "salaries_pkey" PRIMARY KEY ("user_id"));
+CREATE TABLE "payslips" ("id" UUID NOT NULL, "user_id" UUID NOT NULL, "branch_id" UUID NOT NULL, "month" TEXT NOT NULL, "gross" DECIMAL(12,2) NOT NULL, "tax" DECIMAL(12,2) NOT NULL, "pension" DECIMAL(12,2) NOT NULL, "employer_pension" DECIMAL(12,2) NOT NULL, "net" DECIMAL(12,2) NOT NULL, CONSTRAINT "payslips_pkey" PRIMARY KEY ("id"));
+CREATE UNIQUE INDEX "payslips_user_id_month_key" ON "payslips"("user_id", "month");
+CREATE TABLE "staff_entries" ("id" UUID NOT NULL, "user_id" UUID NOT NULL, "branch_id" UUID NOT NULL, "kind" TEXT NOT NULL, "date" TEXT NOT NULL, "detail" TEXT NOT NULL, "status" TEXT NOT NULL, CONSTRAINT "staff_entries_pkey" PRIMARY KEY ("id"));
