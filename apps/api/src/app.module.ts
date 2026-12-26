@@ -22,6 +22,8 @@ import { FinanceModule } from './finance/finance.module';
 import { HrModule } from './hr/hr.module';
 import { EmergencyModule } from './emergency/emergency.module';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { RadiologyModule } from './radiology/radiology.module';
+import { BloodBankModule } from './blood-bank/blood-bank.module';
 import { HealthController } from './health/health.controller';
 
 @Module({
@@ -29,7 +31,7 @@ import { HealthController } from './health/health.controller';
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 300 }]),
     PrismaModule, AuditModule, AuthModule, BranchesModule, UsersModule, PatientsModule,
-    DoctorsModule, AppointmentsModule, VisitsModule, BillingModule, StatsModule, LabModule, FrontDeskModule, RecordsModule, PharmacyModule, InpatientModule, FinanceModule, HrModule, EmergencyModule, AnalyticsModule,
+    DoctorsModule, AppointmentsModule, VisitsModule, BillingModule, StatsModule, LabModule, FrontDeskModule, RecordsModule, PharmacyModule, InpatientModule, FinanceModule, HrModule, EmergencyModule, AnalyticsModule, RadiologyModule, BloodBankModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
