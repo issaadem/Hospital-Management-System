@@ -24,6 +24,7 @@ export const NAV: { href: string; en: string; am: string; roles: RoleCode[] }[] 
   { href: "/patients", en: "Patients", am: "ታካሚዎች", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR", "ACCOUNTANT"] },
   { href: "/appointments", en: "Appointments", am: "ቀጠሮዎች", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR"] },
   { href: "/queue", en: "Queue", am: "ወረፋ", roles: [...FRONT_DESK, "DOCTOR"] },
+  { href: "/records", en: "History & print", am: "ታሪክና ህትመት", roles: [...new Set([...CLINICAL, ...BILLING])] },
   { href: "/lab", en: "Laboratory", am: "ላብራቶሪ", roles: [...CLINICAL, "LAB_TECHNICIAN"] },
   { href: "/billing", en: "Billing", am: "ክፍያና ሂሳብ", roles: BILLING },
 ]

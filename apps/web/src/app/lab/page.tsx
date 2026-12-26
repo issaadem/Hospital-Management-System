@@ -24,6 +24,8 @@ function Lab() {
   const orders = useApi<Order[]>("/lab", tick)
   const today = useApi<AppointmentRow[]>(canOrder ? `/appointments?date=${todayAddis()}` : null, tick)
 
+  const tests = useApi<{ id: string; name: string }[]>("/records/tests")
+
   async function send(path: string, body: object, after: () => void) {
     setError("")
     try {
@@ -47,7 +49,8 @@ function Lab() {
               <option key={a.id} value={a.visit!.id}>{a.patient.fullName} - {a.patient.mrn}</option>
             ))}
           </select>
-          <input className={inputClass} placeholder={t("Test name", "የምርመራ ስም")} value={testName} onChange={(e) => setTestName(e.target.value)} />
+          <datalist id="tests">{tests.data?.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+          <input list="tests" className={inputClass} placeholder={t("Test name", "የምርመራ ስም")} value={testName} onChange={(e) => setTestName(e.target.value)} />
           <button className={btnPrimary} disabled={!visitId || testName.trim().length < 2} onClick={() => send("/lab", { visitId, testName }, () => setTestName(""))}>
             {t("Order test", "ምርመራ እዘዝ")}
           </button>
