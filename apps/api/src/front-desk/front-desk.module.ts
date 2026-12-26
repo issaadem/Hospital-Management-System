@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { IsISO8601, IsUUID, Matches } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
@@ -50,6 +50,27 @@ class FrontDeskController {
     if (!free.some((f) => f.getTime() === at.getTime())) throw new BadRequestException('That time is not available.');
     await this.prisma.appointment.update({ where: { id }, data: { scheduledAt: at, slotKey: `${appt.doctorId}|${at.toISOString()}` } });
     await this.audit.log({ userId: user.id, branchId: appt.branchId, action: 'APPOINTMENT_RESCHEDULED', entity: 'Appointment', entityId: id, ip: null });
+    return { ok: true };
+  }
+
+  @Roles(...FRONT_DESK)
+  @Get('leaves')
+  async leaves(@CurrentUser() user: AuthUser) {
+    const doctors = await this.prisma.doctorProfile.findMany({ where: scopeBranch(user), include: { user: { select: { fullName: true } } } });
+    const leaves = await this.prisma.doctorLeave.findMany({
+      where: { doctorId: { in: doctors.map((d) => d.id) }, date: { gte: addisDateOf(new Date()) } }, orderBy: { date: 'asc' },
+    });
+    return leaves.map((l) => ({ ...l, doctor: doctors.find((d) => d.id === l.doctorId)?.user.fullName }));
+  }
+
+  @Roles(...FRONT_DESK)
+  @Delete('leave/:id')
+  async removeLeave(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    const leave = await this.prisma.doctorLeave.findUnique({ where: { id } });
+    const doctor = leave && (await this.prisma.doctorProfile.findFirst({ where: { id: leave.doctorId, ...scopeBranch(user) } }));
+    if (!doctor) throw new NotFoundException('Leave day not found.');
+    await this.prisma.doctorLeave.delete({ where: { id } });
+    await this.audit.log({ userId: user.id, branchId: doctor.branchId, action: 'DOCTOR_LEAVE_REMOVED', entity: 'DoctorProfile', entityId: doctor.id, ip: null });
     return { ok: true };
   }
 
