@@ -17,6 +17,7 @@ import { LabModule } from './lab/lab.module';
 import { FrontDeskModule } from './front-desk/front-desk.module';
 import { RecordsModule } from './records/records.module';
 import { PharmacyModule } from './pharmacy/pharmacy.module';
+import { InpatientModule } from './inpatient/inpatient.module';
 import { HealthController } from './health/health.controller';
 
 @Module({
@@ -24,7 +25,7 @@ import { HealthController } from './health/health.controller';
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 300 }]),
     PrismaModule, AuditModule, AuthModule, BranchesModule, UsersModule, PatientsModule,
-    DoctorsModule, AppointmentsModule, VisitsModule, BillingModule, StatsModule, LabModule, FrontDeskModule, RecordsModule, PharmacyModule,
+    DoctorsModule, AppointmentsModule, VisitsModule, BillingModule, StatsModule, LabModule, FrontDeskModule, RecordsModule, PharmacyModule, InpatientModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

@@ -392,3 +392,29 @@ model Dispense {
 
   @@map("dispenses")
 }
+
+model Bed {
+  id       String @id @default(uuid()) @db.Uuid
+  branchId String @map("branch_id") @db.Uuid
+  ward     String
+  code     String
+
+  @@unique([branchId, ward, code])
+  @@map("beds")
+}
+
+model Admission {
+  id           String    @id @default(uuid()) @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  patientId    String    @map("patient_id") @db.Uuid
+  bedId        String    @map("bed_id") @db.Uuid
+  reason       String
+  notes        String[]
+  admittedAt   DateTime  @default(now()) @map("admitted_at")
+  dischargedAt DateTime? @map("discharged_at")
+  // Set only while admitted, so one bed and one patient can have one active admission.
+  activeBed     String? @unique @map("active_bed")
+  activePatient String? @unique @map("active_patient")
+
+  @@map("admissions")
+}
