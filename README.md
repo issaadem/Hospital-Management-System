@@ -21,7 +21,7 @@ The interface is Amharic by default with an English switch, and the data is shar
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Foundation: repo, Docker, Prisma, API, web, design tokens, language switch; then login, roles, audit log | done |
-| 1 | Core: patient registry, appointments, OPD and medical record, basic billing | planned |
+| 1 | Core: patient registry, appointments, OPD and medical record, basic billing | done |
 | 2 | Clinical: laboratory, inpatient and beds, pharmacy and inventory | planned |
 | 3 | Money and people: finance, insurance claims, HR and payroll | planned |
 | 4 | Advanced: radiology, operating theatre, blood bank, emergency, maternity, patient portal, dashboards | planned |
@@ -71,3 +71,8 @@ The development database password in docker-compose.yml is for local use only. R
 - The account is checked on every request, so disabling a user or changing a role takes effect immediately.
 - An audit log records logins, failed logins, and every user or branch created.
 - The first super admin is created by the seed script from SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in the local .env file. Real values are never committed.
+## Patients, appointments, visits and billing
+
+Phase 1 adds the clinical and financial core: a patient registry where every branch numbers its own patients (MAIN-1, MAIN-2, BOLE-1) with a duplicate warning, doctor schedules with free slots in Addis Ababa time and double-booking protection, a daily queue, OPD visits with role-restricted clinical notes, and invoices with partial payments (cash, card, mobile money, bank, insurance). Every view of a patient or visit is written to the audit log.
+
+The seed script creates fake demo staff (reception, nurse, accountant, doctor at example.com). Their shared password is DEMO_STAFF_PASSWORD in your local apps/api/.env file, which is never committed.
