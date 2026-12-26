@@ -1,0 +1,134 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, Role } from '@prisma/client';
+import { isUUID } from 'class-validator';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import type { AuthUser } from '../common/auth-user';
+import { scopeBranch, targetBranch } from '../common/scope';
+import { normalizePhone } from '../common/phone';
+import { isValidDate, todayAddis } from '../common/addis-time';
+import { CLINICAL } from '../common/role-groups';
+import { CreatePatientDto, UpdatePatientDto } from './dto/patient.dto';
+
+const LIST_SELECT = {
+  id: true, mrn: true, fullName: true, fullNameAm: true, gender: true, dateOfBirth: true,
+  phone: true, branchId: true, createdAt: true, branch: { select: { code: true } },
+} satisfies Prisma.PatientSelect;
+
+const DOCTOR_REF = {
+  specialty: true,
+  user: { select: { fullName: true, fullNameAm: true } },
+} satisfies Prisma.DoctorProfileSelect;
+
+const opt = (value?: string | null): string | null => value?.trim() || null;
+
+function parseDob(value: string): Date {
+  if (!isValidDate(value) || value > todayAddis() || value < '1900-01-01') throw new BadRequestException('Date of birth is not valid.');
+  return new Date(value);
+}
+
+@Injectable()
+export class PatientsService {
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+
+  async create(actor: AuthUser, dto: CreatePatientDto, ip: string | null) {
+    const branchId = targetBranch(actor, dto.branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
+    if (!branch || !branch.isActive) throw new BadRequestException('Branch not found.');
+    const dateOfBirth = parseDob(dto.dateOfBirth);
+    const phone = normalizePhone(dto.phone);
+    const emergencyContactPhone = normalizePhone(dto.emergencyContactPhone);
+
+    // The counter lives on the branch row, so every branch numbers its own patients: MAIN-1, MAIN-2, BOLE-1 ...
+    const patient = await this.prisma.$transaction(async (tx) => {
+      const b = await tx.branch.update({ where: { id: branchId }, data: { patientSeq: { increment: 1 } }, select: { code: true, patientSeq: true } });
+      return tx.patient.create({
+        data: {
+          mrn: `${b.code}-${b.patientSeq}`, branchId, fullName: dto.fullName.trim(), fullNameAm: opt(dto.fullNameAm),
+          gender: dto.gender, dateOfBirth, phone, nationalId: opt(dto.nationalId), address: opt(dto.address),
+          emergencyContactName: opt(dto.emergencyContactName), emergencyContactPhone, bloodGroup: dto.bloodGroup ?? null,
+          allergies: opt(dto.allergies), insuranceProvider: opt(dto.insuranceProvider), insuranceNumber: opt(dto.insuranceNumber),
+          createdById: actor.id,
+        },
+      });
+    });
+    await this.audit.log({ userId: actor.id, branchId, action: 'PATIENT_CREATED', entity: 'Patient', entityId: patient.id, ip, metadata: { mrn: patient.mrn } });
+    return patient;
+  }
+
+  async list(actor: AuthUser, q?: string, branchId?: string, limit?: string) {
+    const take = Math.min(Math.max(parseInt(limit ?? '30', 10) || 30, 1), 100);
+    const where: Prisma.PatientWhereInput = { ...scopeBranch(actor), isActive: true };
+    if (actor.role === Role.SUPER_ADMIN && branchId) {
+      if (!isUUID(branchId)) throw new BadRequestException('branchId is not valid.');
+      where.branchId = branchId;
+    }
+    const term = q?.trim();
+    if (term) {
+      const digits = term.replace(/\D/g, '').replace(/^0+/, '');
+      where.OR = [
+        { fullName: { contains: term, mode: 'insensitive' } },
+        { fullNameAm: { contains: term } },
+        { mrn: { contains: term, mode: 'insensitive' } },
+        ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+      ];
+    }
+    return this.prisma.patient.findMany({ where, orderBy: { createdAt: 'desc' }, take, select: LIST_SELECT });
+  }
+
+  async duplicates(actor: AuthUser, fullName?: string, dob?: string, phone?: string) {
+    const conditions: Prisma.PatientWhereInput[] = [];
+    if (fullName?.trim() && dob && isValidDate(dob)) {
+      conditions.push({ fullName: { equals: fullName.trim(), mode: 'insensitive' }, dateOfBirth: new Date(dob) });
+    }
+    let normalized: string | null = null;
+    try { normalized = normalizePhone(phone); } catch { normalized = null; }
+    if (normalized) conditions.push({ phone: normalized });
+    if (conditions.length === 0) return [];
+    return this.prisma.patient.findMany({ where: { ...scopeBranch(actor), isActive: true, OR: conditions }, take: 5, select: LIST_SELECT });
+  }
+
+  async get(actor: AuthUser, id: string, ip: string | null) {
+    const patient = await this.prisma.patient.findFirst({
+      where: { id, ...scopeBranch(actor) },
+      include: { branch: { select: { code: true, name: true } } },
+    });
+    if (!patient) throw new NotFoundException();
+    const [appointments, visits] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: { patientId: id }, orderBy: { scheduledAt: 'desc' }, take: 10,
+        select: { id: true, scheduledAt: true, status: true, reason: true, doctor: { select: DOCTOR_REF } },
+      }),
+      CLINICAL.includes(actor.role)
+        ? this.prisma.visit.findMany({
+            where: { patientId: id }, orderBy: { createdAt: 'desc' }, take: 10,
+            select: { id: true, createdAt: true, status: true, chiefComplaint: true, diagnosis: true, doctor: { select: DOCTOR_REF } },
+          })
+        : Promise.resolve(undefined),
+    ]);
+    await this.audit.log({ userId: actor.id, branchId: patient.branchId, action: 'PATIENT_VIEWED', entity: 'Patient', entityId: patient.id, ip });
+    return { ...patient, appointments, visits };
+  }
+
+  async update(actor: AuthUser, id: string, dto: UpdatePatientDto, ip: string | null) {
+    const existing = await this.prisma.patient.findFirst({ where: { id, ...scopeBranch(actor) } });
+    if (!existing) throw new NotFoundException();
+    const data: Prisma.PatientUncheckedUpdateInput = {};
+    if (dto.fullName !== undefined) data.fullName = dto.fullName.trim();
+    if (dto.fullNameAm !== undefined) data.fullNameAm = opt(dto.fullNameAm);
+    if (dto.gender !== undefined) data.gender = dto.gender;
+    if (dto.dateOfBirth !== undefined) data.dateOfBirth = parseDob(dto.dateOfBirth);
+    if (dto.phone !== undefined) data.phone = normalizePhone(dto.phone);
+    if (dto.nationalId !== undefined) data.nationalId = opt(dto.nationalId);
+    if (dto.address !== undefined) data.address = opt(dto.address);
+    if (dto.emergencyContactName !== undefined) data.emergencyContactName = opt(dto.emergencyContactName);
+    if (dto.emergencyContactPhone !== undefined) data.emergencyContactPhone = normalizePhone(dto.emergencyContactPhone);
+    if (dto.bloodGroup !== undefined) data.bloodGroup = dto.bloodGroup;
+    if (dto.allergies !== undefined) data.allergies = opt(dto.allergies);
+    if (dto.insuranceProvider !== undefined) data.insuranceProvider = opt(dto.insuranceProvider);
+    if (dto.insuranceNumber !== undefined) data.insuranceNumber = opt(dto.insuranceNumber);
+    const updated = await this.prisma.patient.update({ where: { id }, data });
+    await this.audit.log({ userId: actor.id, branchId: existing.branchId, action: 'PATIENT_UPDATED', entity: 'Patient', entityId: id, ip, metadata: { fields: Object.keys(data) } });
+    return updated;
+  }
+}

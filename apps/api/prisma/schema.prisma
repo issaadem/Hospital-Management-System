@@ -25,20 +25,61 @@ enum Language {
   EN
 }
 
-model Branch {
-  id        String   @id @default(uuid()) @db.Uuid
-  code      String   @unique
-  name      String
-  nameAm    String?  @map("name_am")
-  city      String?
-  address   String?
-  phone     String?
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+enum Gender {
+  MALE
+  FEMALE
+}
 
-  users     User[]
-  auditLogs AuditLog[]
+enum AppointmentStatus {
+  SCHEDULED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum VisitStatus {
+  OPEN
+  CLOSED
+}
+
+enum InvoiceStatus {
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  MOBILE_MONEY
+  BANK_TRANSFER
+  INSURANCE
+}
+
+model Branch {
+  id         String   @id @default(uuid()) @db.Uuid
+  code       String   @unique
+  name       String
+  nameAm     String?  @map("name_am")
+  city       String?
+  address    String?
+  phone      String?
+  isActive   Boolean  @default(true) @map("is_active")
+  patientSeq Int      @default(0) @map("patient_seq")
+  invoiceSeq Int      @default(0) @map("invoice_seq")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  users        User[]
+  auditLogs    AuditLog[]
+  patients     Patient[]
+  doctors      DoctorProfile[]
+  appointments Appointment[]
+  visits       Visit[]
+  invoices     Invoice[]
 
   @@map("branches")
 }
@@ -57,8 +98,9 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  branch    Branch?    @relation(fields: [branchId], references: [id])
-  auditLogs AuditLog[]
+  branch        Branch?        @relation(fields: [branchId], references: [id])
+  auditLogs     AuditLog[]
+  doctorProfile DoctorProfile?
 
   @@index([branchId])
   @@map("users")
@@ -83,4 +125,226 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+model Patient {
+  id                    String   @id @default(uuid()) @db.Uuid
+  mrn                   String   @unique
+  branchId              String   @map("branch_id") @db.Uuid
+  fullName              String   @map("full_name")
+  fullNameAm            String?  @map("full_name_am")
+  gender                Gender
+  dateOfBirth           DateTime @map("date_of_birth") @db.Date
+  phone                 String?
+  nationalId            String?  @map("national_id")
+  address               String?
+  emergencyContactName  String?  @map("emergency_contact_name")
+  emergencyContactPhone String?  @map("emergency_contact_phone")
+  bloodGroup            String?  @map("blood_group")
+  allergies             String?
+  insuranceProvider     String?  @map("insurance_provider")
+  insuranceNumber       String?  @map("insurance_number")
+  isActive              Boolean  @default(true) @map("is_active")
+  createdById           String?  @map("created_by_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  branch       Branch        @relation(fields: [branchId], references: [id])
+  appointments Appointment[]
+  visits       Visit[]
+  invoices     Invoice[]
+
+  @@index([branchId])
+  @@index([fullName])
+  @@index([phone])
+  @@map("patients")
+}
+
+model DoctorProfile {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @unique @map("user_id") @db.Uuid
+  branchId        String   @map("branch_id") @db.Uuid
+  specialty       String
+  licenseNumber   String?  @map("license_number")
+  consultationFee Decimal  @default(0) @map("consultation_fee") @db.Decimal(12, 2)
+  slotMinutes     Int      @default(20) @map("slot_minutes")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user         User             @relation(fields: [userId], references: [id])
+  branch       Branch           @relation(fields: [branchId], references: [id])
+  schedules    DoctorSchedule[]
+  appointments Appointment[]
+  visits       Visit[]
+
+  @@index([branchId])
+  @@map("doctor_profiles")
+}
+
+model DoctorSchedule {
+  id        String @id @default(uuid()) @db.Uuid
+  doctorId  String @map("doctor_id") @db.Uuid
+  weekday   Int
+  startTime String @map("start_time")
+  endTime   String @map("end_time")
+
+  doctor DoctorProfile @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@index([doctorId])
+  @@map("doctor_schedules")
+}
+
+model Appointment {
+  id          String            @id @default(uuid()) @db.Uuid
+  branchId    String            @map("branch_id") @db.Uuid
+  patientId   String            @map("patient_id") @db.Uuid
+  doctorId    String            @map("doctor_id") @db.Uuid
+  scheduledAt DateTime          @map("scheduled_at")
+  durationMin Int               @map("duration_min")
+  status      AppointmentStatus @default(SCHEDULED)
+  reason      String?
+  queueNumber Int?              @map("queue_number")
+  checkedInAt DateTime?         @map("checked_in_at")
+  slotKey     String?           @unique @map("slot_key")
+  createdById String?           @map("created_by_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  branch  Branch        @relation(fields: [branchId], references: [id])
+  patient Patient       @relation(fields: [patientId], references: [id])
+  doctor  DoctorProfile @relation(fields: [doctorId], references: [id])
+  visit   Visit?
+
+  @@index([branchId, scheduledAt])
+  @@index([doctorId, scheduledAt])
+  @@index([patientId])
+  @@map("appointments")
+}
+
+model Visit {
+  id              String      @id @default(uuid()) @db.Uuid
+  branchId        String      @map("branch_id") @db.Uuid
+  patientId       String      @map("patient_id") @db.Uuid
+  doctorId        String      @map("doctor_id") @db.Uuid
+  appointmentId   String?     @unique @map("appointment_id") @db.Uuid
+  status          VisitStatus @default(OPEN)
+  chiefComplaint  String      @map("chief_complaint")
+  temperatureC    Float?      @map("temperature_c")
+  pulse           Int?
+  systolic        Int?
+  diastolic       Int?
+  respiratoryRate Int?        @map("respiratory_rate")
+  spo2            Int?
+  weightKg        Float?      @map("weight_kg")
+  heightCm        Float?      @map("height_cm")
+  history         String?
+  examination     String?
+  diagnosis       String?
+  icdCode         String?     @map("icd_code")
+  plan            String?
+  followUpDate    DateTime?   @map("follow_up_date") @db.Date
+  closedAt        DateTime?   @map("closed_at")
+  createdById     String?     @map("created_by_id") @db.Uuid
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  branch        Branch             @relation(fields: [branchId], references: [id])
+  patient       Patient            @relation(fields: [patientId], references: [id])
+  doctor        DoctorProfile      @relation(fields: [doctorId], references: [id])
+  appointment   Appointment?       @relation(fields: [appointmentId], references: [id])
+  prescriptions PrescriptionItem[]
+  invoices      Invoice[]
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@map("visits")
+}
+
+model PrescriptionItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  visitId      String   @map("visit_id") @db.Uuid
+  drugName     String   @map("drug_name")
+  dosage       String
+  frequency    String
+  duration     String
+  instructions String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+  @@map("prescription_items")
+}
+
+model ServiceItem {
+  id       String  @id @default(uuid()) @db.Uuid
+  code     String  @unique
+  name     String
+  nameAm   String? @map("name_am")
+  category String
+  price    Decimal @db.Decimal(12, 2)
+  isActive Boolean @default(true) @map("is_active")
+
+  lines InvoiceLine[]
+
+  @@map("service_items")
+}
+
+model Invoice {
+  id          String        @id @default(uuid()) @db.Uuid
+  number      String        @unique
+  branchId    String        @map("branch_id") @db.Uuid
+  patientId   String        @map("patient_id") @db.Uuid
+  visitId     String?       @map("visit_id") @db.Uuid
+  status      InvoiceStatus @default(ISSUED)
+  subtotal    Decimal       @db.Decimal(12, 2)
+  discount    Decimal       @default(0) @db.Decimal(12, 2)
+  total       Decimal       @db.Decimal(12, 2)
+  paidAmount  Decimal       @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  notes       String?
+  createdById String?       @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  branch   Branch        @relation(fields: [branchId], references: [id])
+  patient  Patient       @relation(fields: [patientId], references: [id])
+  visit    Visit?        @relation(fields: [visitId], references: [id])
+  lines    InvoiceLine[]
+  payments Payment[]
+
+  @@index([branchId, createdAt])
+  @@index([patientId])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id            String  @id @default(uuid()) @db.Uuid
+  invoiceId     String  @map("invoice_id") @db.Uuid
+  serviceItemId String? @map("service_item_id") @db.Uuid
+  description   String
+  quantity      Int
+  unitPrice     Decimal @map("unit_price") @db.Decimal(12, 2)
+  lineTotal     Decimal @map("line_total") @db.Decimal(12, 2)
+
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  serviceItem ServiceItem? @relation(fields: [serviceItemId], references: [id])
+
+  @@index([invoiceId])
+  @@map("invoice_lines")
+}
+
+model Payment {
+  id           String        @id @default(uuid()) @db.Uuid
+  invoiceId    String        @map("invoice_id") @db.Uuid
+  amount       Decimal       @db.Decimal(12, 2)
+  method       PaymentMethod
+  reference    String?
+  receivedById String?       @map("received_by_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId])
+  @@index([createdAt])
+  @@map("payments")
 }

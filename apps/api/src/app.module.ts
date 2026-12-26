@@ -7,17 +7,20 @@ import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { BranchesModule } from './branches/branches.module';
 import { UsersModule } from './users/users.module';
+import { PatientsModule } from './patients/patients.module';
+import { DoctorsModule } from './doctors/doctors.module';
+import { AppointmentsModule } from './appointments/appointments.module';
+import { VisitsModule } from './visits/visits.module';
+import { BillingModule } from './billing/billing.module';
+import { StatsModule } from './stats/stats.controller';
 import { HealthController } from './health/health.controller';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]),
-    PrismaModule,
-    AuditModule,
-    AuthModule,
-    BranchesModule,
-    UsersModule,
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 300 }]),
+    PrismaModule, AuditModule, AuthModule, BranchesModule, UsersModule, PatientsModule,
+    DoctorsModule, AppointmentsModule, VisitsModule, BillingModule, StatsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
