@@ -36,14 +36,14 @@ export class InvoicesService {
     return invoice;
   }
 
-  async create(actor: AuthUser, dto: CreateInvoiceDto, ip: string | null) {
+  async create(actor: AuthUser, dto: CreateInvoiceDto, ip: string | null, trustedPricing = false) {
     const patient = await this.prisma.patient.findFirst({ where: { id: dto.patientId, ...scopeBranch(actor) } });
     if (!patient) throw new NotFoundException('Patient not found.');
     if (dto.visitId && !(await this.prisma.visit.findFirst({ where: { id: dto.visitId, patientId: patient.id } }))) {
       throw new BadRequestException('That visit does not belong to this patient.');
     }
     // Receptionists may only bill catalogue services at the listed price, with no discount.
-    const privileged = actor.role !== Role.RECEPTIONIST;
+    const privileged = trustedPricing || actor.role !== Role.RECEPTIONIST;
     if (!privileged && (dto.discount ?? 0) > 0) throw new ForbiddenException('Only an accountant or admin can give a discount.');
 
     const ids = dto.lines.map((l) => l.serviceItemId).filter((v): v is string => !!v);

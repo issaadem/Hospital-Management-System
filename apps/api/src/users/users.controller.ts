@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Req } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import type { Request } from 'express';
 import { UsersService } from './users.service';
-import { CreateUserDto } from './dto/create-user.dto';
+import { CreateUserDto, UpdateUserDto } from './dto/create-user.dto';
 import { CurrentUser, Roles } from '../common/decorators';
 import type { AuthUser } from '../common/auth-user';
 
@@ -19,5 +19,10 @@ export class UsersController {
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateUserDto, @Req() req: Request) {
     return this.users.create(user, dto, req.ip ?? null);
+  }
+
+  @Patch(':id')
+  update(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto, @Req() req: Request) {
+    return this.users.update(user, id, dto, req.ip ?? null);
   }
 }

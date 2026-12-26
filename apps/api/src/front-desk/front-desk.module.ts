@@ -1,5 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { IsISO8601, IsUUID, Matches } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -33,9 +33,9 @@ class FrontDeskController {
       },
       orderBy: { queueNumber: 'asc' },
       select: {
-        id: true, queueNumber: true, visit: { select: { status: true } },
-        patient: { select: { fullName: true, mrn: true } },
-        doctor: { select: { user: { select: { fullName: true } } } },
+        id: true, status: true, queueNumber: true, visit: { select: { status: true } },
+        patient: { select: { fullName: true, fullNameAm: true, mrn: true } },
+        doctor: { select: { user: { select: { fullName: true, fullNameAm: true } } } },
       },
     });
   }
@@ -48,7 +48,12 @@ class FrontDeskController {
     const at = new Date(dto.scheduledAt);
     const free = await freeSlotsFor(this.prisma, appt.doctor, addisDateOf(at));
     if (!free.some((f) => f.getTime() === at.getTime())) throw new BadRequestException('That time is not available.');
-    await this.prisma.appointment.update({ where: { id }, data: { scheduledAt: at, slotKey: `${appt.doctorId}|${at.toISOString()}` } });
+    try {
+      await this.prisma.appointment.update({ where: { id }, data: { scheduledAt: at, slotKey: `${appt.doctorId}|${at.toISOString()}` } });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('That time was just taken. Please choose another time.');
+      throw e;
+    }
     await this.audit.log({ userId: user.id, branchId: appt.branchId, action: 'APPOINTMENT_RESCHEDULED', entity: 'Appointment', entityId: id, ip: null });
     return { ok: true };
   }

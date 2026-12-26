@@ -1,6 +1,6 @@
-// Income Tax Proclamation 1395/2025 monthly brackets: [up to, rate, deduction].
+// Income Tax (Amendment) Proclamation 1395/2025 monthly brackets: [up to, rate, deduction].
 const BRACKETS = [[2000, 0, 0], [4000, 0.15, 300], [7000, 0.2, 500], [10000, 0.25, 850], [14000, 0.3, 1350], [Infinity, 0.35, 2050]];
-// Confirm with your accountant whether the employee pension is deducted before tax.
+// Under Ethiopian tax law, mandatory employee pension (7% of basic salary) is NOT deductible before income tax.
 const PENSION_BEFORE_TAX = false;
 const round = (n: number) => Math.round(n * 100) / 100;
 

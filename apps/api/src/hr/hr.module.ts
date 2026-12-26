@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { IsIn, IsNumber, IsString, IsUUID, Matches, Min, MinLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
@@ -29,29 +29,36 @@ class RunDto {
 class HrController {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
 
-  private staff(user: AuthUser) {
+  private staff(user: AuthUser, includeInactive = false) {
     return this.prisma.user.findMany({
-      where: { isActive: true, role: { not: Role.PATIENT }, branchId: { not: null }, AND: scopeBranch(user) },
-      select: { id: true, fullName: true, role: true, branchId: true }, orderBy: { fullName: 'asc' },
+      where: {
+        ...(includeInactive ? {} : { isActive: true }),
+        role: { not: Role.PATIENT },
+        branchId: { not: null },
+        AND: scopeBranch(user),
+      },
+      select: { id: true, fullName: true, role: true, branchId: true, isActive: true },
+      orderBy: { fullName: 'asc' },
     });
   }
 
   private async member(user: AuthUser, id: string) {
-    const found = (await this.staff(user)).find((s) => s.id === id);
-    if (!found) throw new NotFoundException('Staff member not found.');
+    const found = (await this.staff(user, false)).find((s) => s.id === id);
+    if (!found) throw new NotFoundException('Active staff member not found.');
     return found;
   }
 
   @Get()
   async overview(@CurrentUser() user: AuthUser, @Query('month') month: string) {
-    const staff = await this.staff(user);
-    const where = { userId: { in: staff.map((s) => s.id) } };
-    return {
-      staff,
-      salaries: await this.prisma.salary.findMany({ where }),
-      payslips: await this.prisma.payslip.findMany({ where: { ...where, month: month ?? '' } }),
-      entries: await this.prisma.staffEntry.findMany({ where, orderBy: { date: 'desc' }, take: 100 }),
-    };
+    const [activeStaff, allStaff] = await Promise.all([this.staff(user, false), this.staff(user, true)]);
+    const allIds = allStaff.map((s) => s.id);
+    const where = { userId: { in: allIds } };
+    const [salaries, payslips, entries] = await Promise.all([
+      this.prisma.salary.findMany({ where }),
+      this.prisma.payslip.findMany({ where: { ...where, month: month ?? '' } }),
+      this.prisma.staffEntry.findMany({ where, orderBy: { date: 'desc' }, take: 100 }),
+    ]);
+    return { staff: activeStaff, allStaff, salaries, payslips, entries };
   }
 
   @Post('salary')
@@ -65,34 +72,50 @@ class HrController {
   @Post('entries')
   async entry(@CurrentUser() user: AuthUser, @Body() dto: EntryDto) {
     const m = await this.member(user, dto.userId);
-    return this.prisma.staffEntry.create({ data: { ...dto, branchId: m.branchId!, status: dto.kind === 'LEAVE' ? 'PENDING' : 'SET' } });
+    return this.prisma.staffEntry.create({ data: { ...dto, detail: dto.detail.trim(), branchId: m.branchId!, status: dto.kind === 'LEAVE' ? 'PENDING' : 'SET' } });
   }
 
   @Post('entries/:id/:decision')
   async decide(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('decision') decision: string) {
     if (decision !== 'APPROVED' && decision !== 'REJECTED') throw new BadRequestException('Unknown decision.');
-    const res = await this.prisma.staffEntry.updateMany({ where: { id, status: 'PENDING', ...scopeBranch(user) }, data: { status: decision } });
+    const existing = await this.prisma.staffEntry.findFirst({ where: { id, ...scopeBranch(user) } });
+    if (!existing) throw new NotFoundException('Entry not found.');
+    const res = await this.prisma.staffEntry.updateMany({ where: { id, status: 'PENDING' }, data: { status: decision } });
     if (!res.count) throw new ConflictException('This request was already decided.');
+    await this.audit.log({ userId: user.id, branchId: existing.branchId, action: `STAFF_LEAVE_${decision}`, entity: 'StaffEntry', entityId: id, ip: null });
     return { ok: true };
   }
 
-  // Creates each missing payslip once and records its cost as a finance expense.
+  @Delete('entries/:id')
+  async removeEntry(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    const existing = await this.prisma.staffEntry.findFirst({ where: { id, ...scopeBranch(user) } });
+    if (!existing) throw new NotFoundException('Entry not found.');
+    if (existing.status === 'APPROVED') throw new ConflictException('Approved leave cannot be deleted.');
+    await this.prisma.staffEntry.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  // Creates each missing payslip once and records its cost as a labeled finance expense.
   @Post('payroll')
   async run(@CurrentUser() user: AuthUser, @Body() dto: RunDto) {
-    const staff = await this.staff(user);
+    const staff = await this.staff(user, false);
     const salaries = await this.prisma.salary.findMany({ where: { userId: { in: staff.map((s) => s.id) } } });
     let count = 0;
     for (const s of salaries) {
-      const branchId = staff.find((m) => m.id === s.userId)!.branchId!;
+      const member = staff.find((m) => m.id === s.userId)!;
+      const branchId = member.branchId!;
       const slip = payslip(Number(s.basic), Number(s.allowance));
       await this.prisma.$transaction(async (tx) => {
         const made = await tx.payslip.createMany({ data: [{ userId: s.userId, branchId, month: dto.month, ...slip }], skipDuplicates: true });
         if (!made.count) return;
-        await tx.expense.create({ data: { branchId, date: `${dto.month}-28`, category: 'Payroll', amount: slip.gross + slip.employerPension } });
+        await tx.expense.create({
+          data: { branchId, date: `${dto.month}-28`, category: 'Payroll', description: `Payroll ${dto.month} - ${member.fullName}`, amount: slip.gross + slip.employerPension },
+        });
         count++;
       });
     }
     if (!count) throw new BadRequestException('No new payslips. Set salaries first, or this month is already done.');
+    await this.audit.log({ userId: user.id, branchId: user.branchId, action: 'PAYROLL_RUN', entity: 'Payslip', ip: null, metadata: { month: dto.month, count } });
     return { count };
   }
 }

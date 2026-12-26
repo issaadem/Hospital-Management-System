@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { DoctorsService } from './doctors.service';
-import { CreateDoctorDto, SetScheduleDto } from './dto/doctor.dto';
+import { CreateDoctorDto, SetScheduleDto, UpdateDoctorDto } from './dto/doctor.dto';
 import { CurrentUser, Roles } from '../common/decorators';
 import type { AuthUser } from '../common/auth-user';
 import { ADMINS, STAFF } from '../common/role-groups';
@@ -12,14 +12,20 @@ export class DoctorsController {
 
   @Roles(...STAFF)
   @Get()
-  list(@CurrentUser() user: AuthUser, @Query('branchId') branchId?: string) {
-    return this.doctors.list(user, branchId);
+  list(@CurrentUser() user: AuthUser, @Query('branchId') branchId?: string, @Query('includeInactive') includeInactive?: string) {
+    return this.doctors.list(user, branchId, includeInactive === 'true' && (user.role === 'SUPER_ADMIN' || user.role === 'BRANCH_ADMIN'));
   }
 
   @Roles(...ADMINS)
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateDoctorDto, @Req() req: Request) {
     return this.doctors.create(user, dto, req.ip ?? null);
+  }
+
+  @Roles(...ADMINS)
+  @Patch(':id')
+  update(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateDoctorDto, @Req() req: Request) {
+    return this.doctors.update(user, id, dto, req.ip ?? null);
   }
 
   @Roles(...ADMINS)

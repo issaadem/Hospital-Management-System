@@ -25,7 +25,7 @@ export class StatsController {
     ]);
     let collectedToday: string | null = null;
     if (BILLING.includes(user.role)) {
-      const agg = await this.prisma.payment.aggregate({ where: { createdAt: today, invoice: scope }, _sum: { amount: true } });
+      const agg = await this.prisma.payment.aggregate({ where: { createdAt: today, invoice: { status: { not: InvoiceStatus.VOID }, ...scope } }, _sum: { amount: true } });
       collectedToday = (agg._sum.amount ?? 0).toString();
     }
     return { patientsTotal, appointmentsToday, waitingNow, unpaidInvoices, collectedToday };

@@ -1,9 +1,9 @@
-import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../common/auth-user';
-import { CreateBranchDto } from './dto/create-branch.dto';
+import { CreateBranchDto, UpdateBranchDto } from './dto/create-branch.dto';
 
 @Injectable()
 export class BranchesService {
@@ -43,5 +43,28 @@ export class BranchesService {
       metadata: { code: branch.code },
     });
     return branch;
+  }
+
+  async update(actor: AuthUser, id: string, dto: UpdateBranchDto, ip: string | null) {
+    const existing = await this.prisma.branch.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Branch not found.');
+    const data: Prisma.BranchUpdateInput = {};
+    if (dto.name !== undefined) data.name = dto.name.trim();
+    if (dto.nameAm !== undefined) data.nameAm = dto.nameAm.trim() || null;
+    if (dto.city !== undefined) data.city = dto.city.trim() || null;
+    if (dto.address !== undefined) data.address = dto.address.trim() || null;
+    if (dto.phone !== undefined) data.phone = dto.phone.trim() || null;
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    const updated = await this.prisma.branch.update({ where: { id }, data });
+    await this.audit.log({
+      userId: actor.id,
+      branchId: updated.id,
+      action: 'BRANCH_UPDATED',
+      entity: 'Branch',
+      entityId: updated.id,
+      ip,
+      metadata: { fields: Object.keys(data), isActive: updated.isActive },
+    });
+    return updated;
   }
 }

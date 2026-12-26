@@ -7,11 +7,11 @@ import type { AuthUser } from '../common/auth-user';
 import { scopeBranch } from '../common/scope';
 import { isValidDate } from '../common/addis-time';
 import { freeSlotsFor } from '../common/scheduling';
-import { CreateDoctorDto, SetScheduleDto } from './dto/doctor.dto';
+import { CreateDoctorDto, SetScheduleDto, UpdateDoctorDto } from './dto/doctor.dto';
 
 const DOCTOR_SELECT = {
   id: true, userId: true, branchId: true, specialty: true, licenseNumber: true, consultationFee: true, slotMinutes: true, isActive: true,
-  user: { select: { fullName: true, fullNameAm: true } },
+  user: { select: { fullName: true, fullNameAm: true, isActive: true } },
   schedules: { select: { id: true, weekday: true, startTime: true, endTime: true }, orderBy: [{ weekday: 'asc' }, { startTime: 'asc' }] },
 } satisfies Prisma.DoctorProfileSelect;
 
@@ -19,14 +19,15 @@ const DOCTOR_SELECT = {
 export class DoctorsService {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
 
-  list(actor: AuthUser, branchId?: string) {
-    const where: Prisma.DoctorProfileWhereInput = { ...scopeBranch(actor), isActive: true };
+  list(actor: AuthUser, branchId?: string, includeInactive?: boolean) {
+    const where: Prisma.DoctorProfileWhereInput = { ...scopeBranch(actor) };
+    if (!includeInactive) where.isActive = true;
     if (actor.role === Role.SUPER_ADMIN && branchId && isUUID(branchId)) where.branchId = branchId;
     return this.prisma.doctorProfile.findMany({ where, select: DOCTOR_SELECT, orderBy: { user: { fullName: 'asc' } } });
   }
 
-  private async findScoped(actor: AuthUser, id: string) {
-    const doctor = await this.prisma.doctorProfile.findFirst({ where: { id, isActive: true, ...scopeBranch(actor) } });
+  private async findScoped(actor: AuthUser, id: string, includeInactive = false) {
+    const doctor = await this.prisma.doctorProfile.findFirst({ where: { id, ...(includeInactive ? {} : { isActive: true }), ...scopeBranch(actor) } });
     if (!doctor) throw new NotFoundException();
     return doctor;
   }
@@ -45,6 +46,19 @@ export class DoctorsService {
     });
     await this.audit.log({ userId: actor.id, branchId: created.branchId, action: 'DOCTOR_PROFILE_CREATED', entity: 'DoctorProfile', entityId: created.id, ip });
     return created;
+  }
+
+  async update(actor: AuthUser, id: string, dto: UpdateDoctorDto, ip: string | null) {
+    const doctor = await this.findScoped(actor, id, true);
+    const data: Prisma.DoctorProfileUpdateInput = {};
+    if (dto.specialty !== undefined) data.specialty = dto.specialty.trim();
+    if (dto.licenseNumber !== undefined) data.licenseNumber = dto.licenseNumber.trim() || null;
+    if (dto.consultationFee !== undefined) data.consultationFee = new Prisma.Decimal(dto.consultationFee);
+    if (dto.slotMinutes !== undefined) data.slotMinutes = dto.slotMinutes;
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    const updated = await this.prisma.doctorProfile.update({ where: { id }, data, select: DOCTOR_SELECT });
+    await this.audit.log({ userId: actor.id, branchId: doctor.branchId, action: 'DOCTOR_PROFILE_UPDATED', entity: 'DoctorProfile', entityId: id, ip, metadata: { fields: Object.keys(data), isActive: updated.isActive } });
+    return updated;
   }
 
   async setSchedule(actor: AuthUser, id: string, dto: SetScheduleDto, ip: string | null) {

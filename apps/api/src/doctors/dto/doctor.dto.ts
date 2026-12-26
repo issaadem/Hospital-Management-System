@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 export class CreateDoctorDto {
   @IsUUID() userId: string;
@@ -7,6 +7,14 @@ export class CreateDoctorDto {
   @IsOptional() @IsString() @MaxLength(60) licenseNumber?: string;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) consultationFee: number;
   @IsOptional() @IsInt() @Min(5) @Max(120) slotMinutes?: number;
+}
+
+export class UpdateDoctorDto {
+  @IsOptional() @IsString() @MaxLength(80) specialty?: string;
+  @IsOptional() @IsString() @MaxLength(60) licenseNumber?: string;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) consultationFee?: number;
+  @IsOptional() @IsInt() @Min(5) @Max(120) slotMinutes?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
 }
 
 export class ScheduleSlotDto {
