@@ -1,44 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --color-bg: #f4f7fc;
+  color-scheme: light;
+  --color-bg: #f4f8ff;
   --color-surface: #ffffff;
-  --color-ink: #1a2042;
-  --color-primary: #2c3269;
-  --color-primary-dark: #1f2452;
+  --color-ink: #1b2a4e;
+  --color-primary: #2f6df0;
+  --color-primary-dark: #2456cc;
   --color-on-primary: #ffffff;
-  --color-accent: #f2894e;
-  --color-accent-dark: #d9702f;
+  --color-accent: #f5893b;
+  --color-accent-dark: #d96f22;
   --color-on-accent: #2b1606;
-  --color-border: #e0e7f3;
-  --color-peach: #fde6d8;
-  --color-tile: #ecf1fa;
-  --color-sidebar: #272c64;
+  --color-border: #dce7fb;
+  --color-peach: #fff0e2;
+  --color-tile: #eaf1ff;
+  --color-sidebar: #346fee;
   --color-danger: #d6382f;
   --color-danger-soft: #fdecea;
-  --color-success: #1d8a5b;
-  --color-success-soft: #e4f6ec;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #0e1122;
-    --color-surface: #171b33;
-    --color-ink: #eceffb;
-    --color-primary: #8c93f2;
-    --color-primary-dark: #7a81e6;
-    --color-on-primary: #10132b;
-    --color-accent: #f59a63;
-    --color-accent-dark: #e4803f;
-    --color-border: #272c4d;
-    --color-peach: #3a2b32;
-    --color-tile: #20254a;
-    --color-sidebar: #141845;
-    --color-danger: #f0786f;
-    --color-danger-soft: #3b1f2b;
-    --color-success: #4cc38a;
-    --color-success-soft: #173528;
-  }
+  --color-success: #178a58;
+  --color-success-soft: #e3f6ec;
 }
 
 @theme inline {
@@ -69,17 +49,17 @@ body {
 }
 
 html:lang(am) body { line-height: 1.75; }
-html:lang(am) :is(h1, h2) { font-weight: 700; }
+html:lang(am) :is(h1, h2, h3) { font-weight: 700; }
 html:lang(am) :is(button, label) { font-weight: 600; }
 
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 1.5rem;
-  box-shadow: 0 1px 2px rgba(26, 32, 66, 0.04), 0 10px 28px -14px rgba(26, 32, 66, 0.16);
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 2px rgba(27, 42, 78, 0.04), 0 8px 24px -14px rgba(27, 42, 78, 0.18);
 }
 
-:where(a, button):focus-visible {
+:where(a, button, input, select, textarea):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }

@@ -1,0 +1,254 @@
+"use client"
+import { useState } from "react"
+import AppShell, { useUser } from "@/components/AppShell"
+import PatientPicker from "@/components/PatientPicker"
+import VisitPanel from "@/components/VisitPanel"
+import { api, ApiError } from "@/lib/api"
+import { useApi } from "@/lib/useApi"
+import { useLang } from "@/lib/lang"
+import { APPT_STATUS, pick } from "@/lib/labels"
+import { displayName, fmtTime, shiftDate, todayAddis } from "@/lib/format"
+import { CLINICAL, FRONT_DESK } from "@/lib/roles"
+import type { AppointmentRow, DoctorListItem, PatientLite } from "@/lib/types"
+import { apptTone, Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, Field, inputClass } from "@/components/ui"
+
+function BookingCard({ doctors, onBooked }: { doctors: DoctorListItem[]; onBooked: (date: string) => void }) {
+  const { lang, t } = useLang()
+  const [patient, setPatient] = useState<PatientLite | null>(null)
+  const [doctorId, setDoctorId] = useState("")
+  const [date, setDate] = useState(() => shiftDate(todayAddis(), 1))
+  const [slot, setSlot] = useState("")
+  const [reason, setReason] = useState("")
+  const [tick, setTick] = useState(0)
+  const [error, setError] = useState("")
+  const [done, setDone] = useState("")
+  const [busy, setBusy] = useState(false)
+  const slots = useApi<{ slots: string[] }>(doctorId ? `/doctors/${doctorId}/slots?date=${date}` : null, tick)
+
+  async function book() {
+    if (!patient || !doctorId || !slot) return
+    setBusy(true)
+    setError("")
+    setDone("")
+    try {
+      await api("/appointments", { method: "POST", body: JSON.stringify({ patientId: patient.id, doctorId, scheduledAt: slot, reason: reason.trim() || undefined }) })
+      setDone(t("Appointment booked.", "ቀጠሮው ተይዟል"))
+      setSlot("")
+      setReason("")
+      setTick((n) => n + 1)
+      onBooked(date)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t("Could not book.", "ቀጠሮ መያዝ አልተቻለም"))
+      setTick((n) => n + 1)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card space-y-4 p-5">
+      <h2 className="text-lg font-bold">{t("Book an appointment", "ቀጠሮ ይያዙ")}</h2>
+      <Field label={t("Patient", "ታካሚ")}>
+        {patient ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-tile px-3 py-2.5">
+            <span className="text-sm font-semibold">
+              {displayName(lang, patient.fullName, patient.fullNameAm)} - {patient.mrn}
+            </span>
+            <button type="button" onClick={() => setPatient(null)} className="text-xs font-semibold text-primary hover:underline">
+              {t("Change", "ቀይር")}
+            </button>
+          </div>
+        ) : (
+          <PatientPicker onPick={setPatient} />
+        )}
+      </Field>
+      <Field label={t("Doctor", "ሐኪም")}>
+        <select
+          value={doctorId}
+          onChange={(e) => {
+            setDoctorId(e.target.value)
+            setSlot("")
+          }}
+          className={inputClass}
+        >
+          <option value="">{t("Choose...", "ይምረጡ...")}</option>
+          {doctors.map((d) => (
+            <option key={d.id} value={d.id}>
+              {displayName(lang, d.user.fullName, d.user.fullNameAm)} - {d.specialty}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label={t("Date", "ቀን")}>
+        <input
+          type="date"
+          value={date}
+          min={todayAddis()}
+          onChange={(e) => {
+            setDate(e.target.value)
+            setSlot("")
+          }}
+          className={inputClass}
+        />
+      </Field>
+      {doctorId && (
+        <div>
+          <p className="mb-2 text-xs font-medium text-ink/60">{t("Free times", "ነጻ ሰዓቶች")}</p>
+          {slots.loading && <p className="text-sm text-ink/60">{t("Checking...", "በመፈተሽ ላይ...")}</p>}
+          {slots.data && slots.data.slots.length === 0 && <p className="text-sm text-ink/60">{t("No free times on this day.", "በዚህ ቀን ነጻ ሰዓት የለም")}</p>}
+          <div className="grid grid-cols-4 gap-2">
+            {slots.data?.slots.map((s) => (
+              <button key={s} type="button" onClick={() => setSlot(s)} aria-pressed={slot === s} className={`rounded-xl border py-2 text-sm font-semibold transition-colors ${slot === s ? "border-primary bg-primary text-on-primary" : "border-border bg-surface hover:border-primary"}`}>
+                {fmtTime(s)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <Field label={t("Reason (optional)", "ምክንያት (አማራጭ)")}>
+        <input value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} maxLength={300} />
+      </Field>
+      <ErrorNote message={error} />
+      {done && <p className="rounded-xl bg-success-soft px-4 py-3 text-sm text-success">{done}</p>}
+      <button type="button" disabled={busy || !patient || !doctorId || !slot} onClick={() => void book()} className={`${btnPrimary} w-full`}>
+        {t("Book appointment", "ቀጠሮ ያዝ")}
+      </button>
+    </section>
+  )
+}
+
+function AppointmentsView() {
+  const { lang, t } = useLang()
+  const user = useUser()
+  const [date, setDate] = useState(todayAddis)
+  const [doctorFilter, setDoctorFilter] = useState("")
+  const [tick, setTick] = useState(0)
+  const [visitId, setVisitId] = useState<string | null>(null)
+  const [error, setError] = useState("")
+
+  const isDoctor = user.role === "DOCTOR"
+  const frontDesk = FRONT_DESK.includes(user.role)
+  const canConsult = CLINICAL.includes(user.role)
+  const doctors = useApi<DoctorListItem[]>("/doctors")
+  const appts = useApi<AppointmentRow[]>(`/appointments?date=${date}${doctorFilter && !isDoctor ? `&doctorId=${doctorFilter}` : ""}`, tick)
+
+  async function act(id: string, action: "check-in" | "cancel" | "no-show") {
+    setError("")
+    try {
+      await api(`/appointments/${id}/${action}`, { method: "POST" })
+      setTick((n) => n + 1)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t("Something went wrong.", "ችግር ተፈጥሯል"))
+    }
+  }
+
+  async function startVisit(appointmentId: string) {
+    setError("")
+    try {
+      const v = await api<{ id: string }>("/visits", { method: "POST", body: JSON.stringify({ appointmentId }) })
+      setVisitId(v.id)
+      setTick((n) => n + 1)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t("Something went wrong.", "ችግር ተፈጥሯል"))
+    }
+  }
+
+  return (
+    <>
+      <h1 className="text-2xl font-bold">{t("Appointments", "ቀጠሮዎች")}</h1>
+      <div className={`grid gap-4 ${frontDesk ? "lg:grid-cols-[minmax(0,1fr)_24rem]" : ""} lg:items-start`}>
+        <section className="card space-y-4 p-5">
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label={t("Day", "ቀን")}>
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+            </Field>
+            {!isDoctor && (
+              <Field label={t("Doctor", "ሐኪም")}>
+                <select value={doctorFilter} onChange={(e) => setDoctorFilter(e.target.value)} className={inputClass}>
+                  <option value="">{t("All doctors", "ሁሉም ሐኪሞች")}</option>
+                  {doctors.data?.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {displayName(lang, d.user.fullName, d.user.fullNameAm)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <button type="button" onClick={() => setDate(todayAddis())} className={btnGhost}>
+              {t("Today", "ዛሬ")}
+            </button>
+          </div>
+          <ErrorNote message={error} />
+          {appts.loading && <p className="text-sm text-ink/60">{t("Loading...", "በመጫን ላይ...")}</p>}
+          {appts.data && appts.data.length === 0 && <p className="text-sm text-ink/60">{t("No appointments on this day.", "በዚህ ቀን ቀጠሮ የለም")}</p>}
+          <div className="space-y-3">
+            {appts.data?.map((a) => (
+              <div key={a.id} className="space-y-2 rounded-2xl border border-border bg-tile/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <span className="rounded-xl bg-primary px-3 py-1.5 text-sm font-bold text-on-primary">{fmtTime(a.scheduledAt)}</span>
+                    {a.queueNumber !== null && (
+                      <span className="rounded-full bg-peach px-3 py-1 text-xs font-bold">
+                        {t("Queue", "ተራ")} {a.queueNumber}
+                      </span>
+                    )}
+                  </div>
+                  <Badge tone={apptTone(a.status)}>{pick(APPT_STATUS, a.status, lang)}</Badge>
+                </div>
+                <p className="text-sm">
+                  <strong>{displayName(lang, a.patient.fullName, a.patient.fullNameAm)}</strong> ({a.patient.mrn}) - {displayName(lang, a.doctor.user.fullName, a.doctor.user.fullNameAm)}
+                </p>
+                {a.reason && <p className="text-sm text-ink/70">{a.reason}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {frontDesk && a.status === "SCHEDULED" && (
+                    <>
+                      <button type="button" onClick={() => void act(a.id, "check-in")} className={btnPrimary}>
+                        {t("Check in", "መምጣቱን መዝግብ")}
+                      </button>
+                      <button type="button" onClick={() => void act(a.id, "no-show")} className={btnGhost}>
+                        {t("No show", "አልመጣም")}
+                      </button>
+                    </>
+                  )}
+                  {frontDesk && (a.status === "SCHEDULED" || a.status === "CHECKED_IN") && (
+                    <button type="button" onClick={() => void act(a.id, "cancel")} className={btnDanger}>
+                      {t("Cancel", "ሰርዝ")}
+                    </button>
+                  )}
+                  {canConsult && a.status === "CHECKED_IN" && (
+                    <button type="button" onClick={() => void startVisit(a.id)} className={btnPrimary}>
+                      {t("Start consultation", "ምርመራ ጀምር")}
+                    </button>
+                  )}
+                  {canConsult && a.visit && (
+                    <button type="button" onClick={() => setVisitId(a.visit?.id ?? null)} className={btnGhost}>
+                      {t("Open consultation", "ምርመራውን ክፈት")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        {frontDesk && (
+          <BookingCard
+            doctors={doctors.data ?? []}
+            onBooked={(d) => {
+              setDate(d)
+              setTick((n) => n + 1)
+            }}
+          />
+        )}
+      </div>
+      {visitId && <VisitPanel visitId={visitId} onClose={() => setVisitId(null)} onChanged={() => setTick((n) => n + 1)} />}
+    </>
+  )
+}
+
+export default function AppointmentsPage() {
+  return (
+    <AppShell>
+      <AppointmentsView />
+    </AppShell>
+  )
+}

@@ -1,14 +1,4 @@
-export type RoleCode =
-  | "SUPER_ADMIN"
-  | "BRANCH_ADMIN"
-  | "DOCTOR"
-  | "NURSE"
-  | "RECEPTIONIST"
-  | "PHARMACIST"
-  | "LAB_TECHNICIAN"
-  | "ACCOUNTANT"
-  | "HR_OFFICER"
-  | "PATIENT"
+export type RoleCode = "SUPER_ADMIN" | "BRANCH_ADMIN" | "DOCTOR" | "NURSE" | "RECEPTIONIST" | "PHARMACIST" | "LAB_TECHNICIAN" | "ACCOUNTANT" | "HR_OFFICER" | "PATIENT"
 
 export const ROLE_LABELS: Record<RoleCode, { en: string; am: string }> = {
   SUPER_ADMIN: { en: "Super admin", am: "ዋና አስተዳዳሪ" },
@@ -23,14 +13,24 @@ export const ROLE_LABELS: Record<RoleCode, { en: string; am: string }> = {
   PATIENT: { en: "Patient", am: "ታካሚ" },
 }
 
-const ADMINS: RoleCode[] = ["SUPER_ADMIN", "BRANCH_ADMIN"]
+export const ADMINS: RoleCode[] = ["SUPER_ADMIN", "BRANCH_ADMIN"]
+export const FRONT_DESK: RoleCode[] = [...ADMINS, "RECEPTIONIST", "NURSE"]
+export const CLINICAL: RoleCode[] = [...ADMINS, "DOCTOR", "NURSE"]
+export const BILLING: RoleCode[] = [...ADMINS, "RECEPTIONIST", "ACCOUNTANT"]
+const ALL: RoleCode[] = [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "PHARMACIST", "LAB_TECHNICIAN", "ACCOUNTANT", "HR_OFFICER", "PATIENT"]
 
-export const MODULES: { id: string; en: string; am: string; roles: RoleCode[] }[] = [
-  { id: "patients", en: "Patients", am: "ታካሚዎች", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST"] },
-  { id: "appointments", en: "Appointments", am: "ቀጠሮዎች", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "PATIENT"] },
+export const NAV: { href: string; en: string; am: string; roles: RoleCode[] }[] = [
+  { href: "/dashboard", en: "Dashboard", am: "ዳሽቦርድ", roles: ALL },
+  { href: "/patients", en: "Patients", am: "ታካሚዎች", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR", "ACCOUNTANT"] },
+  { href: "/appointments", en: "Appointments", am: "ቀጠሮዎች", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR"] },
+  { href: "/billing", en: "Billing", am: "ክፍያና ሂሳብ", roles: BILLING },
+]
+
+export const MODULES: { id: string; en: string; am: string; roles: RoleCode[]; href?: string }[] = [
+  { id: "patients", en: "Patients", am: "ታካሚዎች", href: "/patients", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "ACCOUNTANT"] },
+  { id: "appointments", en: "Appointments and OPD", am: "ቀጠሮና የተመላላሽ ህክምና", href: "/appointments", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST"] },
+  { id: "billing", en: "Billing", am: "ክፍያና ሂሳብ", href: "/billing", roles: BILLING },
   { id: "laboratory", en: "Laboratory", am: "ላቦራቶሪ", roles: [...ADMINS, "DOCTOR", "NURSE", "LAB_TECHNICIAN"] },
   { id: "pharmacy", en: "Pharmacy", am: "ፋርማሲ", roles: [...ADMINS, "DOCTOR", "PHARMACIST"] },
-  { id: "billing", en: "Billing", am: "ክፍያና ሂሳብ", roles: [...ADMINS, "RECEPTIONIST", "ACCOUNTANT"] },
   { id: "hr", en: "HR and payroll", am: "የሰው ሃይል", roles: [...ADMINS, "HR_OFFICER"] },
-  { id: "admin", en: "Administration", am: "አስተዳደር", roles: ADMINS },
 ]

@@ -1,0 +1,107 @@
+export type Gender = "MALE" | "FEMALE"
+
+export interface PatientLite {
+  id: string
+  mrn: string
+  fullName: string
+  fullNameAm: string | null
+  phone: string | null
+  gender?: Gender
+  dateOfBirth?: string
+}
+
+export interface DoctorRef {
+  specialty: string
+  user: { fullName: string; fullNameAm: string | null }
+}
+
+export interface PatientRecord extends PatientLite {
+  gender: Gender
+  dateOfBirth: string
+  nationalId: string | null
+  address: string | null
+  emergencyContactName: string | null
+  emergencyContactPhone: string | null
+  bloodGroup: string | null
+  allergies: string | null
+  insuranceProvider: string | null
+  insuranceNumber: string | null
+  branchId: string
+  branch: { code: string; name: string }
+}
+
+export interface PatientDetailData extends PatientRecord {
+  appointments: { id: string; scheduledAt: string; status: string; reason: string | null; doctor: DoctorRef }[]
+  visits?: { id: string; createdAt: string; status: string; chiefComplaint: string; diagnosis: string | null; doctor: DoctorRef }[]
+}
+
+export interface DoctorListItem {
+  id: string
+  specialty: string
+  user: { fullName: string; fullNameAm: string | null }
+}
+
+export interface AppointmentRow {
+  id: string
+  scheduledAt: string
+  status: string
+  reason: string | null
+  queueNumber: number | null
+  patient: PatientLite
+  doctor: DoctorRef & { id: string }
+  visit: { id: string; status: string } | null
+}
+
+export interface VisitData {
+  id: string
+  status: "OPEN" | "CLOSED"
+  chiefComplaint: string
+  temperatureC: number | null
+  pulse: number | null
+  systolic: number | null
+  diastolic: number | null
+  respiratoryRate: number | null
+  spo2: number | null
+  weightKg: number | null
+  heightCm: number | null
+  history: string | null
+  examination: string | null
+  diagnosis: string | null
+  icdCode: string | null
+  plan: string | null
+  followUpDate: string | null
+  patient: PatientLite & { gender: Gender; dateOfBirth: string; allergies: string | null; bloodGroup: string | null }
+  prescriptions: { id: string; drugName: string; dosage: string; frequency: string; duration: string; instructions: string | null }[]
+}
+
+export interface ServiceItem {
+  id: string
+  name: string
+  nameAm: string | null
+  price: string
+}
+
+export interface InvoiceRow {
+  id: string
+  number: string
+  status: string
+  total: string
+  paidAmount: string
+  createdAt: string
+  patient: { id: string; mrn: string; fullName: string; fullNameAm: string | null }
+}
+
+export interface InvoiceDetailData extends InvoiceRow {
+  subtotal: string
+  discount: string
+  lines: { id: string; description: string; quantity: number; unitPrice: string; lineTotal: string }[]
+  payments: { id: string; amount: string; method: string; reference: string | null; createdAt: string }[]
+}
+
+export interface Stats {
+  patientsTotal: number
+  appointmentsToday: number
+  waitingNow: number
+  unpaidInvoices: number
+  collectedToday: string | null
+}
