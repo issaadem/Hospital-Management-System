@@ -1,0 +1,3 @@
+CREATE TABLE "stock_batches" ("id" UUID NOT NULL, "branch_id" UUID NOT NULL, "drug_name" TEXT NOT NULL, "batch_no" TEXT NOT NULL, "expiry" TEXT NOT NULL, "quantity" INTEGER NOT NULL, "reorder_level" INTEGER NOT NULL, CONSTRAINT "stock_batches_pkey" PRIMARY KEY ("id"));
+CREATE TABLE "dispenses" ("id" UUID NOT NULL, "prescription_item_id" UUID NOT NULL, "drug_name" TEXT NOT NULL, "quantity" INTEGER NOT NULL, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "dispenses_pkey" PRIMARY KEY ("id"));
+CREATE UNIQUE INDEX "dispenses_prescription_item_id_key" ON "dispenses"("prescription_item_id");

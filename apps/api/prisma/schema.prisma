@@ -370,3 +370,25 @@ model DoctorLeave {
   @@unique([doctorId, date])
   @@map("doctor_leaves")
 }
+
+model StockBatch {
+  id           String @id @default(uuid()) @db.Uuid
+  branchId     String @map("branch_id") @db.Uuid
+  drugName     String @map("drug_name")
+  batchNo      String @map("batch_no")
+  expiry       String
+  quantity     Int
+  reorderLevel Int    @map("reorder_level")
+
+  @@map("stock_batches")
+}
+
+model Dispense {
+  id                 String   @id @default(uuid()) @db.Uuid
+  prescriptionItemId String   @unique @map("prescription_item_id") @db.Uuid
+  drugName           String   @map("drug_name")
+  quantity           Int
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  @@map("dispenses")
+}
