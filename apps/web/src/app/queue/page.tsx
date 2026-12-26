@@ -4,14 +4,14 @@ import AppShell, { useUser } from "@/components/AppShell"
 import { api } from "@/lib/api"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
-import { fmtTime, todayAddis } from "@/lib/format"
+import { displayName, fmtTime, todayAddis } from "@/lib/format"
 import { btnPrimary, ErrorNote, inputClass } from "@/components/ui"
 import type { AppointmentRow, DoctorListItem } from "@/lib/types"
 
-type Item = { id: string; queueNumber: number; visit: { status: string } | null; patient: { fullName: string; mrn: string }; doctor: { user: { fullName: string } } }
+type Item = { id: string; status?: string; queueNumber: number; visit: { status: string } | null; patient: { fullName: string; fullNameAm?: string | null; mrn: string }; doctor: { user: { fullName: string; fullNameAm?: string | null } } }
 
 function Queue() {
-  const { t } = useLang()
+  const { lang, t } = useLang()
   const desk = String(useUser().role) !== "DOCTOR"
   const [tick, setTick] = useState(0)
   const [date, setDate] = useState(todayAddis)
@@ -53,7 +53,7 @@ function Queue() {
       {items.map((i) => (
         <p key={i.id} className="rounded-xl bg-tile p-3">
           <b className="mr-3 text-2xl text-primary">{i.queueNumber}</b>
-          {i.patient.fullName} ({i.patient.mrn}) - {i.doctor.user.fullName}
+          {displayName(lang, i.patient.fullName, i.patient.fullNameAm)} ({i.patient.mrn}) - {displayName(lang, i.doctor.user.fullName, i.doctor.user.fullNameAm)}
         </p>
       ))}
     </section>
