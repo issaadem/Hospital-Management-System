@@ -110,6 +110,26 @@ enum BloodUnitStatus {
   DISCARDED
 }
 
+enum SurgeryStatus {
+  SCHEDULED
+  PRE_OP
+  IN_SURGERY
+  COMPLETED
+  CANCELLED
+}
+
+enum DeliveryType {
+  SVD
+  CESAREAN
+  ASSISTED
+}
+
+enum MaternityStatus {
+  ANC
+  DELIVERED
+  POSTNATAL
+}
+
 model Branch {
   id         String   @id @default(uuid()) @db.Uuid
   code       String   @unique
@@ -135,6 +155,8 @@ model Branch {
   radiologyOrders RadiologyOrder[]
   bloodDonors     BloodDonor[]
   bloodUnits      BloodUnit[]
+  surgeries       Surgery[]
+  maternityCases  MaternityCase[]
 
   @@map("branches")
 }
@@ -211,6 +233,8 @@ model Patient {
   emergencyCases  EmergencyCase[]
   radiologyOrders RadiologyOrder[]
   bloodUnits      BloodUnit[]
+  surgeries       Surgery[]
+  maternityCases  MaternityCase[]
 
   @@index([branchId])
   @@index([fullName])
@@ -637,4 +661,64 @@ model BloodUnit {
   @@index([branchId, bloodGroup, status])
   @@index([expiresAt])
   @@map("blood_units")
+}
+
+model Surgery {
+  id              String        @id @default(uuid()) @db.Uuid
+  branchId        String        @map("branch_id") @db.Uuid
+  patientId       String        @map("patient_id") @db.Uuid
+  theatreRoom     String        @map("theatre_room")
+  procedureName   String        @map("procedure_name")
+  surgeonName     String        @map("surgeon_name")
+  anesthetistName String?       @map("anesthetist_name")
+  teamNotes       String?       @map("team_notes")
+  scheduledAt     DateTime      @map("scheduled_at")
+  status          SurgeryStatus @default(SCHEDULED)
+  preOpChecklist  String[]      @map("pre_op_checklist")
+  anesthesiaType  String?       @map("anesthesia_type")
+  anesthesiaNotes String?       @map("anesthesia_notes")
+  operativeNotes  String?       @map("operative_notes")
+  consumables     String?
+  invoiceId       String?       @map("invoice_id") @db.Uuid
+  completedAt     DateTime?     @map("completed_at")
+  createdById     String?       @map("created_by_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  branch  Branch  @relation(fields: [branchId], references: [id])
+  patient Patient @relation(fields: [patientId], references: [id])
+
+  @@index([branchId, status])
+  @@index([scheduledAt])
+  @@index([patientId])
+  @@map("surgeries")
+}
+
+model MaternityCase {
+  id            String          @id @default(uuid()) @db.Uuid
+  branchId      String          @map("branch_id") @db.Uuid
+  patientId     String          @map("patient_id") @db.Uuid
+  gravida       Int             @default(1)
+  para          Int             @default(0)
+  edd           String?
+  status        MaternityStatus @default(ANC)
+  ancVisits     String[]        @map("anc_visits")
+  deliveryDate  DateTime?       @map("delivery_date")
+  deliveryType  DeliveryType?   @map("delivery_type")
+  outcome       String?
+  newbornName   String?         @map("newborn_name")
+  newbornGender Gender?         @map("newborn_gender")
+  birthWeightKg Float?          @map("birth_weight_kg")
+  apgarScore    String?         @map("apgar_score")
+  immunizations String[]
+  notes         String?
+  invoiceId     String?         @map("invoice_id") @db.Uuid
+  createdById   String?         @map("created_by_id") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  branch  Branch  @relation(fields: [branchId], references: [id])
+  patient Patient @relation(fields: [patientId], references: [id])
+
+  @@index([branchId, status])
+  @@index([patientId])
+  @@map("maternity_cases")
 }
