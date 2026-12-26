@@ -48,7 +48,7 @@ export default function Home() {
         </div>
 
         <div>
-          <h2 className="mb-3 text-sm font-semibold text-ink/60">{t("Planned modules", "የሚገነቡ ክፍሎች")}</h2>
+          <h2 className="mb-3 text-sm font-semibold text-ink/60">{t("Included modules", "የሚገኙ ክፍሎች")}</h2>
           <div className="flex flex-wrap gap-2">
             {MODULES.map((m) => (
               <span key={m.en} className="rounded-full bg-peach px-3 py-1.5 text-sm font-medium">

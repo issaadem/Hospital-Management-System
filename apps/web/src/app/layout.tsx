@@ -1,5 +1,20 @@
 import type { Metadata } from "next"
+import { Noto_Sans_Ethiopic, Plus_Jakarta_Sans } from "next/font/google"
 import "./globals.css"
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-jakarta",
+  display: "swap",
+})
+
+const ethiopic = Noto_Sans_Ethiopic({
+  subsets: ["ethiopic"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ethiopic",
+  display: "swap",
+})
 
 export const metadata: Metadata = {
   title: "Hospital Management System",
@@ -8,10 +23,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="am">
-      <head>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap" />
-      </head>
+    <html lang="am" className={`${jakarta.variable} ${ethiopic.variable}`}>
       <body>{children}</body>
     </html>
   )

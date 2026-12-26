@@ -44,8 +44,28 @@
 body {
   background: var(--color-bg);
   color: var(--color-ink);
-  font-family: "Plus Jakarta Sans", "Noto Sans Ethiopic", "Nyala", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-jakarta), var(--font-ethiopic), "Plus Jakarta Sans", "Noto Sans Ethiopic", "Nyala", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   line-height: 1.6;
+  overflow-x: clip;
+}
+
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 9999px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.5);
 }
 
 html:lang(am) body { line-height: 1.75; }

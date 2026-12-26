@@ -19,26 +19,31 @@ export const CLINICAL: RoleCode[] = [...ADMINS, "DOCTOR", "NURSE"]
 export const BILLING: RoleCode[] = [...ADMINS, "RECEPTIONIST", "ACCOUNTANT"]
 const ALL: RoleCode[] = [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "PHARMACIST", "LAB_TECHNICIAN", "ACCOUNTANT", "HR_OFFICER", "PATIENT"]
 
-export const NAV: { href: string; en: string; am: string; roles: RoleCode[] }[] = [
-  { href: "/dashboard", en: "Dashboard", am: "ዳሽቦርድ", roles: ALL },
-  { href: "/patients", en: "Patients", am: "ታካሚዎች", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR", "ACCOUNTANT"] },
-  { href: "/appointments", en: "Appointments", am: "ቀጠሮዎች", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR"] },
-  { href: "/queue", en: "Queue", am: "ወረፋ", roles: [...FRONT_DESK, "DOCTOR"] },
-  { href: "/records", en: "History & print", am: "ታሪክና ህትመት", roles: [...new Set([...CLINICAL, ...BILLING])] },
-  { href: "/pharmacy", en: "Pharmacy", am: "ፋርማሲ", roles: ["SUPER_ADMIN", "BRANCH_ADMIN", "PHARMACIST"] },
-  { href: "/inpatient", en: "Inpatient", am: "ተኝቶ ህክምና", roles: CLINICAL },
-  { href: "/admin", en: "Admin", am: "አስተዳደር", roles: ["SUPER_ADMIN", "BRANCH_ADMIN"] },
-  { href: "/finance", en: "Finance", am: "ፋይናንስ", roles: ["SUPER_ADMIN", "BRANCH_ADMIN", "ACCOUNTANT"] },
-  { href: "/hr", en: "HR & payroll", am: "ሰራተኛና ደመወዝ", roles: ["SUPER_ADMIN", "BRANCH_ADMIN", "HR_OFFICER"] },
-  { href: "/lab", en: "Laboratory", am: "ላብራቶሪ", roles: [...CLINICAL, "LAB_TECHNICIAN"] },
-  { href: "/billing", en: "Billing", am: "ክፍያና ሂሳብ", roles: BILLING },
+export const NAV: { href: string; en: string; am: string; group: "overview" | "clinical" | "ops"; roles: RoleCode[] }[] = [
+  { href: "/dashboard", en: "Dashboard", am: "ዳሽቦርድ", group: "overview", roles: ALL },
+  { href: "/patients", en: "Patients", am: "ታካሚዎች", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR", "ACCOUNTANT"] },
+  { href: "/appointments", en: "Appointments", am: "ቀጠሮዎች", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR"] },
+  { href: "/queue", en: "Queue", am: "ወረፋ", group: "clinical", roles: [...FRONT_DESK, "DOCTOR"] },
+  { href: "/records", en: "History & print", am: "ታሪክና ህትመት", group: "clinical", roles: [...new Set([...CLINICAL, ...BILLING])] },
+  { href: "/lab", en: "Laboratory", am: "ላብራቶሪ", group: "clinical", roles: [...CLINICAL, "LAB_TECHNICIAN"] },
+  { href: "/pharmacy", en: "Pharmacy", am: "ፋርማሲ", group: "clinical", roles: ["SUPER_ADMIN", "BRANCH_ADMIN", "PHARMACIST"] },
+  { href: "/inpatient", en: "Inpatient", am: "ተኝቶ ህክምና", group: "clinical", roles: CLINICAL },
+  { href: "/billing", en: "Billing", am: "ክፍያና ሂሳብ", group: "ops", roles: BILLING },
+  { href: "/finance", en: "Finance", am: "ፋይናንስ", group: "ops", roles: ["SUPER_ADMIN", "BRANCH_ADMIN", "ACCOUNTANT"] },
+  { href: "/hr", en: "HR & payroll", am: "ሰራተኛና ደመወዝ", group: "ops", roles: ["SUPER_ADMIN", "BRANCH_ADMIN", "HR_OFFICER"] },
+  { href: "/admin", en: "Admin", am: "አስተዳደር", group: "ops", roles: ["SUPER_ADMIN", "BRANCH_ADMIN"] },
 ]
 
 export const MODULES: { id: string; en: string; am: string; roles: RoleCode[]; href?: string }[] = [
   { id: "patients", en: "Patients", am: "ታካሚዎች", href: "/patients", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "ACCOUNTANT"] },
-  { id: "appointments", en: "Appointments and OPD", am: "ቀጠሮና የተመላላሽ ህክምና", href: "/appointments", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST"] },
+  { id: "appointments", en: "Appointments & OPD", am: "ቀጠሮና የተመላላሽ ህክምና", href: "/appointments", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST"] },
+  { id: "queue", en: "Live queue", am: "የቀጥታ ወረፋ", href: "/queue", roles: [...FRONT_DESK, "DOCTOR"] },
+  { id: "records", en: "History & print", am: "ታሪክና ህትመት", href: "/records", roles: [...new Set([...CLINICAL, ...BILLING])] },
+  { id: "laboratory", en: "Laboratory", am: "ላብራቶሪ", href: "/lab", roles: [...CLINICAL, "LAB_TECHNICIAN"] },
+  { id: "pharmacy", en: "Pharmacy", am: "ፋርማሲ", href: "/pharmacy", roles: [...ADMINS, "PHARMACIST"] },
+  { id: "inpatient", en: "Inpatient & beds", am: "ተኝቶ ህክምና", href: "/inpatient", roles: CLINICAL },
   { id: "billing", en: "Billing", am: "ክፍያና ሂሳብ", href: "/billing", roles: BILLING },
-  { id: "laboratory", en: "Laboratory", am: "ላቦራቶሪ", roles: [...ADMINS, "DOCTOR", "NURSE", "LAB_TECHNICIAN"] },
-  { id: "pharmacy", en: "Pharmacy", am: "ፋርማሲ", roles: [...ADMINS, "DOCTOR", "PHARMACIST"] },
-  { id: "hr", en: "HR and payroll", am: "የሰው ሃይል", roles: [...ADMINS, "HR_OFFICER"] },
+  { id: "finance", en: "Finance & insurance", am: "ፋይናንስና ኢንሹራንስ", href: "/finance", roles: [...ADMINS, "ACCOUNTANT"] },
+  { id: "hr", en: "HR & payroll", am: "ሰራተኛና ደመወዝ", href: "/hr", roles: [...ADMINS, "HR_OFFICER"] },
+  { id: "admin", en: "Administration", am: "አስተዳደር", href: "/admin", roles: ADMINS },
 ]

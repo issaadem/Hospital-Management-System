@@ -25,7 +25,7 @@ export default function LanguageSwitch({ onDark = false }: { onDark?: boolean })
           type="button"
           onClick={() => setLang(code)}
           aria-pressed={lang === code}
-          className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${lang === code ? active : idle}`}
+          className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors ${onDark ? "flex-1 text-center" : ""} ${lang === code ? active : idle}`}
         >
           {label}
         </button>
