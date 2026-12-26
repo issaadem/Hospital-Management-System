@@ -8,6 +8,7 @@ export async function freeSlotsFor(
   doctor: { id: string; slotMinutes: number },
   date: string,
 ): Promise<Date[]> {
+  if (await prisma.doctorLeave.findUnique({ where: { doctorId_date: { doctorId: doctor.id, date } } })) return [];
   const schedules = await prisma.doctorSchedule.findMany({ where: { doctorId: doctor.id, weekday: weekdayOf(date) } });
   const { start, end } = dayRange(date);
   const booked = await prisma.appointment.findMany({
