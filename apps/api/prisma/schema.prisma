@@ -222,6 +222,7 @@ model Appointment {
 }
 
 model Visit {
+  labOrders       LabOrder[]
   id              String      @id @default(uuid()) @db.Uuid
   branchId        String      @map("branch_id") @db.Uuid
   patientId       String      @map("patient_id") @db.Uuid
@@ -347,4 +348,16 @@ model Payment {
   @@index([invoiceId])
   @@index([createdAt])
   @@map("payments")
+}
+model LabOrder {
+  id        String    @id @default(uuid()) @db.Uuid
+  visitId   String    @map("visit_id") @db.Uuid
+  testName  String    @map("test_name")
+  result    String?
+  createdAt DateTime  @default(now()) @map("created_at")
+  resultAt  DateTime? @map("result_at")
+  visit     Visit     @relation(fields: [visitId], references: [id])
+
+  @@index([visitId])
+  @@map("lab_orders")
 }

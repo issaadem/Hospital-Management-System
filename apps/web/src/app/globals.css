@@ -44,7 +44,7 @@
 body {
   background: var(--color-bg);
   color: var(--color-ink);
-  font-family: "Noto Sans Ethiopic", "Nyala", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  font-family: "Plus Jakarta Sans", "Noto Sans Ethiopic", "Nyala", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   line-height: 1.6;
 }
 
