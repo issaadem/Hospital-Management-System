@@ -130,6 +130,32 @@ enum MaternityStatus {
   POSTNATAL
 }
 
+enum EquipmentStatus {
+  OPERATIONAL
+  MAINTENANCE
+  OUT_OF_SERVICE
+  RETIRED
+}
+
+enum MaintenanceStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+}
+
 model Branch {
   id         String   @id @default(uuid()) @db.Uuid
   code       String   @unique
@@ -157,6 +183,8 @@ model Branch {
   bloodUnits      BloodUnit[]
   surgeries       Surgery[]
   maternityCases  MaternityCase[]
+  equipment       Equipment[]
+  incidents       QualityIncident[]
 
   @@map("branches")
 }
@@ -724,4 +752,68 @@ model MaternityCase {
   @@index([branchId, status])
   @@index([patientId])
   @@map("maternity_cases")
+}
+
+model Equipment {
+  id            String          @id @default(uuid()) @db.Uuid
+  branchId      String          @map("branch_id") @db.Uuid
+  assetTag      String          @unique @map("asset_tag")
+  name          String
+  category      String
+  department    String
+  serialNumber  String?         @map("serial_number")
+  warrantyUntil String?         @map("warranty_until")
+  lastServiceAt String?         @map("last_service_at")
+  nextServiceAt String?         @map("next_service_at")
+  status        EquipmentStatus @default(OPERATIONAL)
+  notes         String?
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  branch  Branch              @relation(fields: [branchId], references: [id])
+  tickets MaintenanceTicket[]
+
+  @@index([branchId, status])
+  @@index([nextServiceAt])
+  @@map("equipment")
+}
+
+model MaintenanceTicket {
+  id          String            @id @default(uuid()) @db.Uuid
+  equipmentId String            @map("equipment_id") @db.Uuid
+  title       String
+  description String?
+  priority    String            @default("MEDIUM")
+  status      MaintenanceStatus @default(OPEN)
+  assignedTo  String?           @map("assigned_to")
+  cost        Decimal           @default(0) @db.Decimal(12, 2)
+  reportedAt  DateTime          @default(now()) @map("reported_at")
+  resolvedAt  DateTime?         @map("resolved_at")
+
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@index([equipmentId, status])
+  @@map("maintenance_tickets")
+}
+
+model QualityIncident {
+  id          String           @id @default(uuid()) @db.Uuid
+  branchId    String           @map("branch_id") @db.Uuid
+  category    String
+  title       String
+  description String
+  severity    IncidentSeverity @default(MEDIUM)
+  status      IncidentStatus   @default(OPEN)
+  location    String?
+  reportedBy  String           @map("reported_by")
+  actionTaken String?          @map("action_taken")
+  occurredAt  DateTime         @default(now()) @map("occurred_at")
+  resolvedAt  DateTime?        @map("resolved_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@index([branchId, status])
+  @@index([severity])
+  @@map("quality_incidents")
 }
