@@ -6,7 +6,7 @@ import { api } from "@/lib/api"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
 import { displayName, fmtDateTime, fmtMoney } from "@/lib/format"
-import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, Field, inputClass } from "@/components/ui"
+import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, Field, inputClass, SearchBar } from "@/components/ui"
 import type { PatientLite, ServiceItem } from "@/lib/types"
 
 type Modality = "XRAY" | "CT" | "MRI" | "ULTRASOUND" | "MAMMOGRAPHY" | "FLUOROSCOPY"
@@ -44,6 +44,8 @@ function Radiology() {
 
   const [tick, setTick] = useState(0)
   const [filter, setFilter] = useState<"" | Status>("")
+  const [modalityFilter, setModalityFilter] = useState<"" | Modality>("")
+  const [search, setSearch] = useState("")
   const [patient, setPatient] = useState<PatientLite | null>(null)
   const [modality, setModality] = useState<Modality>("XRAY")
   const [bodyPart, setBodyPart] = useState("")
@@ -53,8 +55,16 @@ function Radiology() {
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
 
-  const data = useApi<RadiologyResp>(`/radiology${filter ? `?status=${filter}` : ""}`, tick)
+  const data = useApi<RadiologyResp>(`/radiology${filter || modalityFilter ? `?${new URLSearchParams({ ...(filter ? { status: filter } : {}), ...(modalityFilter ? { modality: modalityFilter } : {}) }).toString()}` : ""}`, tick)
   const services = useApi<ServiceItem[]>(billing ? "/services" : null)
+  const q = search.trim().toLowerCase()
+  const filteredOrders = (data.data?.orders ?? []).filter((o) =>
+    !q ||
+    o.bodyPart.toLowerCase().includes(q) ||
+    o.patient.fullName.toLowerCase().includes(q) ||
+    (o.patient.fullNameAm?.toLowerCase().includes(q) ?? false) ||
+    o.patient.mrn.toLowerCase().includes(q),
+  )
 
   async function send(path: string, method: "POST" | "PATCH", body: object, after?: () => void, okMsg?: string) {
     setError("")
@@ -143,17 +153,23 @@ function Radiology() {
         </section>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {([["", t("All", "ሁሉም")], ["ORDERED", t("Ordered", "ታዟል")], ["IN_PROGRESS", t("In progress", "በሂደት ላይ")], ["REPORTED", t("Reported", "ውጤት ወጥቷል")]] as const).map(([val, label]) => (
-          <button key={val || "all"} type="button" className={filter === val ? btnPrimary : btnGhost} onClick={() => setFilter(val)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <SearchBar value={search} onChange={setSearch} placeholder={t("Search patient, MRN or body part...", "በስም፣ MRN ወይም የሰውነት ክፍል ፈልግ...")} countLabel={`${filteredOrders.length}`}>
+        <select className={`${inputClass} w-auto`} value={modalityFilter} onChange={(e) => setModalityFilter(e.target.value as "" | Modality)}>
+          <option value="">{t("All modalities", "ሁሉም ዓይነቶች")}</option>
+          {MODALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+        <select className={`${inputClass} w-auto`} value={filter} onChange={(e) => setFilter(e.target.value as "" | Status)}>
+          <option value="">{t("All statuses", "ሁሉም ሁኔታዎች")}</option>
+          <option value="ORDERED">{t("Ordered", "ታዟል")}</option>
+          <option value="IN_PROGRESS">{t("In progress", "በሂደት ላይ")}</option>
+          <option value="REPORTED">{t("Reported", "ውጤት ወጥቷል")}</option>
+          <option value="CANCELLED">{t("Cancelled", "ተሰርዟል")}</option>
+        </select>
+      </SearchBar>
 
-      {data.data?.orders.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No radiology orders match.", "የራዲዮሎጂ ትዕዛዝ የለም")}</div>}
+      {filteredOrders.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No radiology orders match.", "የራዲዮሎጂ ትዕዛዝ የለም")}</div>}
       <div className="space-y-3">
-        {data.data?.orders.map((o) => {
+        {filteredOrders.map((o) => {
           const pick = billPick[o.id] ?? {}
           return (
             <section key={o.id} className="card space-y-3 p-5">

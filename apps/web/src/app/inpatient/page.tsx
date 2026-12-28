@@ -6,7 +6,7 @@ import { api } from "@/lib/api"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
 import { displayName, fmtDateTime, fmtMoney } from "@/lib/format"
-import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, inputClass } from "@/components/ui"
+import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, inputClass, SearchBar } from "@/components/ui"
 import type { PatientLite } from "@/lib/types"
 
 type Bed = { id: string; branchId: string; ward: string; code: string; dailyRate: string }
@@ -39,6 +39,7 @@ function Inpatient() {
   const billing = admin || role === "RECEPTIONIST" || role === "ACCOUNTANT"
   const [tick, setTick] = useState(0)
   const [tab, setTab] = useState<"active" | "past" | "beds">("active")
+  const [search, setSearch] = useState("")
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
   const [patient, setPatient] = useState<PatientLite | null>(null)
@@ -52,6 +53,17 @@ function Inpatient() {
   const beds = data.data?.beds ?? []
   const admissions = data.data?.admissions ?? []
   const past = data.data?.pastAdmissions ?? []
+  const q = search.trim().toLowerCase()
+  const matchAdm = (a: Admission) =>
+    !q ||
+    (a.patient?.fullName.toLowerCase().includes(q) ?? false) ||
+    (a.patient?.fullNameAm?.toLowerCase().includes(q) ?? false) ||
+    (a.patient?.mrn.toLowerCase().includes(q) ?? false) ||
+    (a.bed?.ward.toLowerCase().includes(q) ?? false) ||
+    (a.bed?.code.toLowerCase().includes(q) ?? false)
+  const filteredActive = admissions.filter(matchAdm)
+  const filteredPast = past.filter(matchAdm)
+  const filteredBeds = beds.filter((b) => !q || b.ward.toLowerCase().includes(q) || b.code.toLowerCase().includes(q))
   const free = beds.filter((b) => !admissions.some((a) => a.bedId === b.id))
   const freeOptions = free.map((b) => (
     <option key={b.id} value={b.id}>
@@ -126,10 +138,12 @@ function Inpatient() {
         </button>
       </div>
 
+      <SearchBar value={search} onChange={setSearch} placeholder={t("Search patient, MRN, ward or bed...", "በስም፣ MRN፣ ክፍል ወይም አልጋ ፈልግ...")} />
+
       {tab === "active" && (
         <div className="space-y-3">
-          {admissions.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No active admissions.", "አሁን የተኛ ታካሚ የለም")}</div>}
-          {admissions.map((a) => (
+          {filteredActive.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No active admissions match.", "የሚዛመድ የተኛ ታካሚ የለም")}</div>}
+          {filteredActive.map((a) => (
             <section key={a.id} className="card space-y-3 p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -189,8 +203,8 @@ function Inpatient() {
 
       {tab === "past" && (
         <div className="space-y-3">
-          {past.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No past admissions yet.", "የቀድሞ ተኝቶ ህክምና የለም")}</div>}
-          {past.map((a) => (
+          {filteredPast.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No past admissions match.", "የቀድሞ ተኝቶ ህክምና የለም")}</div>}
+          {filteredPast.map((a) => (
             <section key={a.id} className="card space-y-2 p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -259,8 +273,8 @@ function Inpatient() {
             </section>
           )}
           <section className="card grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
-            {beds.length === 0 && <p className="text-sm text-ink/60">{t("No beds configured yet.", "እስካሁን አልጋ የለም")}</p>}
-            {beds.map((b) => {
+            {filteredBeds.length === 0 && <p className="text-sm text-ink/60">{t("No beds match.", "ምንም አልጋ አልተገኘም")}</p>}
+            {filteredBeds.map((b) => {
               const occupied = admissions.some((a) => a.bedId === b.id)
               return (
                 <div key={b.id} className="space-y-2 rounded-xl border border-border bg-tile/40 p-3 text-sm">

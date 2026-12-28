@@ -5,7 +5,7 @@ import { api } from "@/lib/api"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
 import { fmtMoney } from "@/lib/format"
-import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, inputClass } from "@/components/ui"
+import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, inputClass, SearchBar } from "@/components/ui"
 import type { DoctorListItem } from "@/lib/types"
 
 type Branch = { id: string; code: string; name: string; nameAm: string | null; city: string | null; phone: string | null; isActive: boolean }
@@ -28,6 +28,8 @@ function Admin() {
   const me = useUser()
   const superAdmin = String(me.role) === "SUPER_ADMIN"
   const [tick, setTick] = useState(0)
+  const [staffSearch, setStaffSearch] = useState("")
+  const [roleFilter, setRoleFilter] = useState("")
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
   const [f, setF] = useState<Record<string, string>>({ role: "DOCTOR", start: "08:30", end: "17:00", slotMinutes: "30" })
@@ -150,8 +152,17 @@ function Admin() {
             {t("Create login", "መለያ ፍጠር")}
           </button>
         </div>
+        <SearchBar value={staffSearch} onChange={setStaffSearch} placeholder={t("Search staff by name or email...", "በስም ወይም ኢሜይል ፈልግ...")}>
+          <select className={`${inputClass} w-auto`} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+            <option value="">{t("All roles", "ሁሉም ሚናዎች")}</option>
+            {["SUPER_ADMIN", ...ROLES].map((r) => <option key={r} value={r}>{r.replaceAll("_", " ")}</option>)}
+          </select>
+        </SearchBar>
         <div className="space-y-2">
-          {staff.data?.map((s) => {
+          {staff.data?.filter((s) => {
+            const q = staffSearch.trim().toLowerCase()
+            return (!roleFilter || s.role === roleFilter) && (!q || s.fullName.toLowerCase().includes(q) || s.email.toLowerCase().includes(q))
+          }).map((s) => {
             const isSelf = s.id === me.id
             const canModify = superAdmin || (s.role !== "SUPER_ADMIN" && s.role !== "BRANCH_ADMIN")
             return (

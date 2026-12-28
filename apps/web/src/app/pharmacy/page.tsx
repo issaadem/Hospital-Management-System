@@ -5,7 +5,7 @@ import { api } from "@/lib/api"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
 import { displayName, fmtDateTime, fmtMoney, shiftDate, todayAddis } from "@/lib/format"
-import { Badge, btnGhost, btnPrimary, ErrorNote, Field, inputClass } from "@/components/ui"
+import { Badge, btnGhost, btnPrimary, ErrorNote, Field, inputClass, SearchBar } from "@/components/ui"
 
 type Batch = { id: string; branchId: string; drugName: string; batchNo: string; expiry: string; quantity: number; reorderLevel: number; unitPrice: string }
 type Rx = { id: string; drugName: string; dosage: string; frequency: string; duration: string; visit: { branchId: string; patient: { fullName: string; fullNameAm?: string | null; mrn: string } } }
@@ -15,6 +15,8 @@ function Pharmacy() {
   const { lang, t } = useLang()
   const superAdmin = String(useUser().role) === "SUPER_ADMIN"
   const [tick, setTick] = useState(0)
+  const [search, setSearch] = useState("")
+  const [stockFilter, setStockFilter] = useState<"all" | "low" | "expiring">("all")
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
   const [form, setForm] = useState({ branchId: "", drugName: "", batchNo: "", expiry: "", quantity: "", reorderLevel: "10", unitPrice: "" })
@@ -103,10 +105,30 @@ function Pharmacy() {
         </div>
       )}
 
-      <section className="card space-y-2 p-5">
-        <h2 className="text-lg font-bold">{t("Stock", "ክምችት")}</h2>
-        {batches.length === 0 && <p className="text-sm text-ink/60">{t("No stock yet.", "እስካሁን ክምችት የለም")}</p>}
-        {batches.map((b) => {
+      <section className="card space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">{t("Stock", "ክምችት")}</h2>
+          <div className="flex flex-wrap gap-2">
+            {(["all", "low", "expiring"] as const).map((fKey) => (
+              <button key={fKey} type="button" className={stockFilter === fKey ? btnPrimary : btnGhost} onClick={() => setStockFilter(fKey)}>
+                {fKey === "all" ? t("All", "ሁሉም") : fKey === "low" ? t("Low stock", "ዝቅተኛ") : t("Expiring/Expired", "ማብቂያ የደረሰ")}
+              </button>
+            ))}
+          </div>
+        </div>
+        <SearchBar value={search} onChange={setSearch} placeholder={t("Search medicine or batch...", "መድኃኒት ወይም ባች ፈልግ...")} />
+        {batches.filter((b) => {
+          const q = search.trim().toLowerCase()
+          const matchQ = !q || b.drugName.toLowerCase().includes(q) || b.batchNo.toLowerCase().includes(q)
+          const matchF = stockFilter === "all" || (stockFilter === "low" ? b.quantity <= b.reorderLevel : b.expiry <= shiftDate(today, 90))
+          return matchQ && matchF
+        }).length === 0 && <p className="text-sm text-ink/60">{t("No stock batches match.", "ምንም ክምችት አልተገኘም")}</p>}
+        {batches.filter((b) => {
+          const q = search.trim().toLowerCase()
+          const matchQ = !q || b.drugName.toLowerCase().includes(q) || b.batchNo.toLowerCase().includes(q)
+          const matchF = stockFilter === "all" || (stockFilter === "low" ? b.quantity <= b.reorderLevel : b.expiry <= shiftDate(today, 90))
+          return matchQ && matchF
+        }).map((b) => {
           const expiring = b.expiry <= shiftDate(today, 90)
           const expired = b.expiry <= today
           return (

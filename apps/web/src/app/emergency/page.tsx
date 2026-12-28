@@ -6,7 +6,7 @@ import { api } from "@/lib/api"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
 import { displayName, fmtDateTime, fmtMoney } from "@/lib/format"
-import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, Field, inputClass } from "@/components/ui"
+import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, Field, inputClass, SearchBar } from "@/components/ui"
 import type { PatientLite, ServiceItem } from "@/lib/types"
 
 type Triage = "RED" | "YELLOW" | "GREEN"
@@ -66,6 +66,8 @@ function Emergency() {
 
   const [tick, setTick] = useState(0)
   const [tab, setTab] = useState<"active" | "history">("active")
+  const [search, setSearch] = useState("")
+  const [triageFilter, setTriageFilter] = useState<"" | Triage>("")
   const [mode, setMode] = useState<"existing" | "quick">("quick")
   const [patient, setPatient] = useState<PatientLite | null>(null)
   const [form, setForm] = useState({
@@ -154,6 +156,16 @@ function Emergency() {
   }
 
   const c = data.data?.counts
+  const q = search.trim().toLowerCase()
+  const matchCase = (item: ErCase) =>
+    (!triageFilter || item.triageLevel === triageFilter) &&
+    (!q ||
+      item.patient.fullName.toLowerCase().includes(q) ||
+      (item.patient.fullNameAm?.toLowerCase().includes(q) ?? false) ||
+      item.patient.mrn.toLowerCase().includes(q) ||
+      item.chiefComplaint.toLowerCase().includes(q))
+  const filteredActive = (data.data?.active ?? []).filter(matchCase)
+  const filteredHistory = (data.data?.history ?? []).filter(matchCase)
 
   const renderBillBox = (item: ErCase) => {
     if (item.invoice && item.invoice.status !== "VOID") {
@@ -327,10 +339,19 @@ function Emergency() {
         </button>
       </div>
 
+      <SearchBar value={search} onChange={setSearch} placeholder={t("Search patient, MRN or complaint...", "በስም፣ MRN ወይም ቅሬታ ፈልግ...")} countLabel={`${tab === "active" ? filteredActive.length : filteredHistory.length}`}>
+        <select className={`${inputClass} w-auto`} value={triageFilter} onChange={(e) => setTriageFilter(e.target.value as "" | Triage)}>
+          <option value="">{t("All triage levels", "ሁሉም ደረጃዎች")}</option>
+          <option value="RED">{triageLabel("RED")}</option>
+          <option value="YELLOW">{triageLabel("YELLOW")}</option>
+          <option value="GREEN">{triageLabel("GREEN")}</option>
+        </select>
+      </SearchBar>
+
       {tab === "active" && (
         <div className="space-y-3">
-          {data.data?.active.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No active emergency cases.", "አሁን ድንገተኛ ጉዳይ የለም")}</div>}
-          {data.data?.active.map((item) => (
+          {filteredActive.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No active emergency cases match.", "የሚዛመድ ድንገተኛ ጉዳይ የለም")}</div>}
+          {filteredActive.map((item) => (
             <section key={item.id} className={`card space-y-3 p-5 ${TRIAGE_STYLE[item.triageLevel]}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -439,8 +460,8 @@ function Emergency() {
 
       {tab === "history" && (
         <div className="space-y-3">
-          {data.data?.history.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No closed emergency cases yet.", "የተዘጋ ድንገተኛ ጉዳይ የለም")}</div>}
-          {data.data?.history.map((item) => (
+          {filteredHistory.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No closed emergency cases match.", "የሚዛመድ የተዘጋ ጉዳይ የለም")}</div>}
+          {filteredHistory.map((item) => (
             <section key={item.id} className={`card space-y-2 p-5 ${TRIAGE_STYLE[item.triageLevel]}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>

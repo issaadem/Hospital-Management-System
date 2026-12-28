@@ -5,7 +5,7 @@ import { api } from "@/lib/api"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
 import { displayName, fmtDateTime, todayAddis } from "@/lib/format"
-import { Badge, btnGhost, btnPrimary, ErrorNote, inputClass } from "@/components/ui"
+import { Badge, btnGhost, btnPrimary, ErrorNote, inputClass, SearchBar } from "@/components/ui"
 import type { AppointmentRow } from "@/lib/types"
 
 type Order = {
@@ -25,6 +25,7 @@ function Lab() {
   const canResult = ["SUPER_ADMIN", "BRANCH_ADMIN", "LAB_TECHNICIAN"].includes(role)
   const [tick, setTick] = useState(0)
   const [filter, setFilter] = useState<"all" | "pending" | "done">("all")
+  const [search, setSearch] = useState("")
   const [visitId, setVisitId] = useState("")
   const [testName, setTestName] = useState("")
   const [results, setResults] = useState<Record<string, string>>({})
@@ -34,7 +35,12 @@ function Lab() {
   const today = useApi<AppointmentRow[]>(canOrder ? `/appointments?date=${todayAddis()}` : null, tick)
   const tests = useApi<{ id: string; name: string; category?: string }[]>("/records/tests")
 
-  const filtered = (orders.data ?? []).filter((o) => filter === "all" || (filter === "pending" ? !o.result : !!o.result))
+  const q = search.trim().toLowerCase()
+  const filtered = (orders.data ?? []).filter((o) => {
+    const matchF = filter === "all" || (filter === "pending" ? !o.result : !!o.result)
+    const matchQ = !q || o.testName.toLowerCase().includes(q) || o.visit.patient.fullName.toLowerCase().includes(q) || (o.visit.patient.fullNameAm?.toLowerCase().includes(q) ?? false) || o.visit.patient.mrn.toLowerCase().includes(q)
+    return matchF && matchQ
+  })
   const labTests = (tests.data ?? []).filter((s) => s.category?.toUpperCase().includes("LAB"))
   const suggestions = labTests.length > 0 ? labTests : (tests.data ?? [])
 
@@ -73,11 +79,11 @@ function Lab() {
         </section>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <SearchBar value={search} onChange={setSearch} placeholder={t("Search test, patient or MRN...", "በምርመራ፣ ስም ወይም MRN ፈልግ...")} countLabel={`${filtered.length}`}>
         <button className={filter === "all" ? btnPrimary : btnGhost} onClick={() => setFilter("all")}>{t("All", "ሁሉም")} ({orders.data?.length ?? 0})</button>
         <button className={filter === "pending" ? btnPrimary : btnGhost} onClick={() => setFilter("pending")}>{t("Pending", "በመጠበቅ ላይ")} ({orders.data?.filter((o) => !o.result).length ?? 0})</button>
         <button className={filter === "done" ? btnPrimary : btnGhost} onClick={() => setFilter("done")}>{t("Completed", "የተጠናቀቀ")} ({orders.data?.filter((o) => !!o.result).length ?? 0})</button>
-      </div>
+      </SearchBar>
 
       {filtered.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No lab orders match.", "የላብ ምርመራ የለም")}</div>}
       {filtered.map((o) => (

@@ -8,7 +8,7 @@ import { useLang } from "@/lib/lang"
 import { INVOICE_STATUS, PAY_METHOD, pick } from "@/lib/labels"
 import { displayName, fmtDateTime, fmtMoney } from "@/lib/format"
 import type { InvoiceDetailData, InvoiceRow, PatientLite, ServiceItem } from "@/lib/types"
-import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, Field, inputClass, invoiceTone } from "@/components/ui"
+import { Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, Field, inputClass, invoiceTone, SearchBar } from "@/components/ui"
 
 interface DraftLine {
   serviceItemId: string
@@ -251,11 +251,20 @@ function InvoiceDetail({ id, onChanged }: { id: string; onChanged: () => void })
 function BillingView() {
   const { lang, t } = useLang()
   const [status, setStatus] = useState("")
+  const [query, setQuery] = useState("")
   const [tick, setTick] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
-  const list = useApi<InvoiceRow[]>(`/invoices?limit=60${status ? `&status=${status}` : ""}`, tick)
+  const list = useApi<InvoiceRow[]>(`/invoices?limit=150${status ? `&status=${status}` : ""}`, tick)
   const showRight = creating || selected !== null
+  const q = query.trim().toLowerCase()
+  const rows = (list.data ?? []).filter((i) =>
+    !q ||
+    i.number.toLowerCase().includes(q) ||
+    i.patient.fullName.toLowerCase().includes(q) ||
+    (i.patient.fullNameAm?.toLowerCase().includes(q) ?? false) ||
+    i.patient.mrn.toLowerCase().includes(q),
+  )
 
   return (
     <>
@@ -274,18 +283,20 @@ function BillingView() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start">
         <section className={`card space-y-3 p-4 ${showRight ? "hidden lg:block" : ""}`}>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className={inputClass}>
-            <option value="">{t("All invoices", "ሁሉም ደረሰኞች")}</option>
-            {Object.keys(INVOICE_STATUS).map((s) => (
-              <option key={s} value={s}>
-                {pick(INVOICE_STATUS, s, lang)}
-              </option>
-            ))}
-          </select>
+          <SearchBar value={query} onChange={setQuery} placeholder={t("Search invoice #, patient or MRN...", "በደረሰኝ ቁጥር፣ ስም ወይም MRN ፈልግ...")} countLabel={`${rows.length}`}>
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-auto`}>
+              <option value="">{t("All invoices", "ሁሉም ደረሰኞች")}</option>
+              {Object.keys(INVOICE_STATUS).map((s) => (
+                <option key={s} value={s}>
+                  {pick(INVOICE_STATUS, s, lang)}
+                </option>
+              ))}
+            </select>
+          </SearchBar>
           {list.loading && <p className="text-sm text-ink/60">{t("Loading...", "በመጫን ላይ...")}</p>}
-          {list.data && list.data.length === 0 && <p className="text-sm text-ink/60">{t("No invoices yet.", "እስካሁን ደረሰኝ የለም")}</p>}
+          {list.data && rows.length === 0 && <p className="text-sm text-ink/60">{t("No invoices match.", "የሚዛመድ ደረሰኝ የለም")}</p>}
           <div className="max-h-[65vh] space-y-1 overflow-y-auto">
-            {list.data?.map((i) => (
+            {rows.map((i) => (
               <button
                 key={i.id}
                 type="button"
