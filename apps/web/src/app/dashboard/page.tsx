@@ -1,6 +1,7 @@
 "use client"
 import Link from "next/link"
 import AppShell, { useUser } from "@/components/AppShell"
+import NavIcon from "@/components/NavIcon"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
 import { MODULES, ROLE_LABELS } from "@/lib/roles"
@@ -80,8 +81,13 @@ function DashboardView() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {modules.map((m) =>
             m.href ? (
-              <Link key={m.id} href={m.href} className="flex items-center justify-between rounded-2xl border border-border bg-tile px-4 py-3 transition-colors hover:border-primary">
-                <span className="font-semibold">{lang === "am" ? m.am : m.en}</span>
+              <Link key={m.id} href={m.href} className="group flex items-center justify-between rounded-2xl border border-border bg-tile/70 px-4 py-3 transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-surface hover:shadow-sm">
+                <span className="flex items-center gap-3 font-semibold">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface text-primary shadow-sm transition-colors group-hover:bg-primary group-hover:text-white">
+                    <NavIcon name={m.icon} />
+                  </span>
+                  <span>{lang === "am" ? m.am : m.en}</span>
+                </span>
                 <span className="text-xs font-semibold text-primary">{t("Open", "ክፈት")}</span>
               </Link>
             ) : (
