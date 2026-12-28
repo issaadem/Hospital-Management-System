@@ -178,6 +178,7 @@ model User {
   branch        Branch?        @relation(fields: [branchId], references: [id])
   auditLogs     AuditLog[]
   doctorProfile DoctorProfile?
+  patientRecord Patient?
 
   @@index([branchId])
   @@map("users")
@@ -222,11 +223,13 @@ model Patient {
   insuranceProvider     String?  @map("insurance_provider")
   insuranceNumber       String?  @map("insurance_number")
   isActive              Boolean  @default(true) @map("is_active")
+  userId                String?  @unique @map("user_id") @db.Uuid
   createdById           String?  @map("created_by_id") @db.Uuid
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @updatedAt @map("updated_at")
 
   branch       Branch        @relation(fields: [branchId], references: [id])
+  portalUser      User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
   appointments   Appointment[]
   visits         Visit[]
   invoices        Invoice[]
