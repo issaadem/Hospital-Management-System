@@ -21,6 +21,7 @@ const ALL: RoleCode[] = [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "PHARMACI
 
 export const NAV: { href: string; en: string; am: string; group: "overview" | "clinical" | "ops"; roles: RoleCode[] }[] = [
   { href: "/dashboard", en: "Dashboard", am: "ዳሽቦርድ", group: "overview", roles: ALL },
+  { href: "/portal", en: "Patient portal", am: "የታካሚ ፖርታል", group: "overview", roles: [...ADMINS, "PATIENT"] },
   { href: "/analytics", en: "Analytics", am: "ትንታኔ", group: "overview", roles: [...ADMINS, "ACCOUNTANT", "HR_OFFICER", "DOCTOR"] },
   { href: "/patients", en: "Patients", am: "ታካሚዎች", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR", "ACCOUNTANT"] },
   { href: "/appointments", en: "Appointments", am: "ቀጠሮዎች", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR"] },
@@ -41,6 +42,7 @@ export const NAV: { href: string; en: string; am: string; group: "overview" | "c
 ]
 
 export const MODULES: { id: string; en: string; am: string; roles: RoleCode[]; href?: string }[] = [
+  { id: "portal", en: "Patient portal", am: "የታካሚ ፖርታል", href: "/portal", roles: [...ADMINS, "PATIENT"] },
   { id: "analytics", en: "Analytics dashboard", am: "የትንታኔ ዳሽቦርድ", href: "/analytics", roles: [...ADMINS, "ACCOUNTANT", "HR_OFFICER", "DOCTOR"] },
   { id: "emergency", en: "Emergency / Casualty", am: "ድንገተኛ ህክምና", href: "/emergency", roles: [...CLINICAL, "RECEPTIONIST", "ACCOUNTANT"] },
   { id: "patients", en: "Patients", am: "ታካሚዎች", href: "/patients", roles: [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "ACCOUNTANT"] },

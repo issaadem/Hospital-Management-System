@@ -20,7 +20,7 @@ type AdminDoctor = DoctorListItem & {
 }
 type Leave = { id: string; date: string; doctor?: string }
 
-const ROLES = ["DOCTOR", "NURSE", "RECEPTIONIST", "PHARMACIST", "LAB_TECHNICIAN", "ACCOUNTANT", "HR_OFFICER", "BRANCH_ADMIN"]
+const ROLES = ["DOCTOR", "NURSE", "RECEPTIONIST", "PHARMACIST", "LAB_TECHNICIAN", "ACCOUNTANT", "HR_OFFICER", "BRANCH_ADMIN", "PATIENT"]
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
 function Admin() {
