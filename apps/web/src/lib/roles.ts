@@ -25,7 +25,6 @@ const ALL: RoleCode[] = [...STAFF, "PATIENT"]
 
 export const NAV: { href: string; en: string; am: string; icon: IconName; group: "overview" | "clinical" | "ops"; roles: RoleCode[] }[] = [
   { href: "/dashboard", en: "Dashboard", am: "ዳሽቦርድ", icon: "dashboard", group: "overview", roles: ALL },
-  { href: "/portal", en: "Patient portal", am: "የታካሚ ፖርታል", icon: "portal", group: "overview", roles: [...ADMINS, "PATIENT"] },
   { href: "/patients", en: "Patients", am: "ታካሚዎች", icon: "patients", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR", "ACCOUNTANT"] },
   { href: "/appointments", en: "Appointments", am: "ቀጠሮዎች", icon: "appointments", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR"] },
   { href: "/queue", en: "Queue", am: "ወረፋ", icon: "queue", group: "clinical", roles: [...FRONT_DESK, "DOCTOR"] },
