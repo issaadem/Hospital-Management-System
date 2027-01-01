@@ -10,10 +10,10 @@ import { freeSlotsFor } from '../common/scheduling';
 import { CreateAppointmentDto } from './dto/appointment.dto';
 
 const APPT_SELECT = {
-  id: true, scheduledAt: true, durationMin: true, status: true, reason: true, queueNumber: true, checkedInAt: true, branchId: true,
-  patient: { select: { id: true, mrn: true, fullName: true, fullNameAm: true, phone: true } },
+  id: true, scheduledAt: true, durationMin: true, status: true, reason: true, queueNumber: true, checkedInAt: true, branchId: true, priority: true, createdAt: true,
+  patient: { select: { id: true, mrn: true, fullName: true, fullNameAm: true, phone: true, gender: true, dateOfBirth: true, allergies: true, bloodGroup: true } },
   doctor: { select: { id: true, specialty: true, user: { select: { fullName: true, fullNameAm: true } } } },
-  visit: { select: { id: true, status: true } },
+  visit: { select: { id: true, status: true, createdAt: true, closedAt: true } },
 } satisfies Prisma.AppointmentSelect;
 
 type Action = 'check-in' | 'cancel' | 'no-show';
@@ -58,7 +58,7 @@ export class AppointmentsService {
       const created = await this.prisma.appointment.create({
         data: {
           branchId: doctor.branchId, patientId: patient.id, doctorId: doctor.id, scheduledAt: at, durationMin: doctor.slotMinutes,
-          reason: dto.reason?.trim() || null, slotKey: `${doctor.id}|${at.toISOString()}`, createdById: actor.id,
+          reason: dto.reason?.trim() || null, priority: dto.priority ?? false, slotKey: `${doctor.id}|${at.toISOString()}`, createdById: actor.id,
         },
         select: APPT_SELECT,
       });
@@ -70,7 +70,20 @@ export class AppointmentsService {
     }
   }
 
+  // Priority patients move to the front of the waiting line. Queue numbers stay as they were.
+  private async setPriority(actor: AuthUser, id: string, priority: boolean, ip: string | null) {
+    const appt = await this.prisma.appointment.findFirst({ where: { id, ...scopeBranch(actor) } });
+    if (!appt) throw new NotFoundException();
+    if (appt.status !== AppointmentStatus.SCHEDULED && appt.status !== AppointmentStatus.CHECKED_IN) {
+      throw new ConflictException('Priority can only change while the patient is still waiting.');
+    }
+    const updated = await this.prisma.appointment.update({ where: { id }, data: { priority }, select: APPT_SELECT });
+    await this.audit.log({ userId: actor.id, branchId: appt.branchId, action: priority ? 'APPOINTMENT_PRIORITY' : 'APPOINTMENT_NORMAL', entity: 'Appointment', entityId: id, ip });
+    return updated;
+  }
+
   async transition(actor: AuthUser, id: string, action: string, ip: string | null) {
+    if (action === 'priority' || action === 'normal') return this.setPriority(actor, id, action === 'priority', ip);
     if (action !== 'check-in' && action !== 'cancel' && action !== 'no-show') throw new BadRequestException('Unknown action.');
     const act: Action = action;
     const result = await this.prisma.$transaction(async (tx) => {

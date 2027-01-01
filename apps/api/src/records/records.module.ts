@@ -44,6 +44,15 @@ class RecordsController {
     }));
   }
 
+  @Roles(...CLINICAL)
+  @Get('emergency/:patientId')
+  emergency(@CurrentUser() user: AuthUser, @Param('patientId', ParseUUIDPipe) patientId: string) {
+    return this.prisma.emergencyCase.findMany({
+      where: { patientId, ...scopeBranch(user) }, orderBy: { arrivedAt: 'desc' }, take: 50,
+      select: { id: true, arrivedAt: true, closedAt: true, triageLevel: true, status: true, chiefComplaint: true, vitals: true, disposition: true },
+    });
+  }
+
   @Roles(...BILLING)
   @Get('receipts/:patientId')
   receipts(@CurrentUser() user: AuthUser, @Param('patientId', ParseUUIDPipe) patientId: string) {

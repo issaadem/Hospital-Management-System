@@ -2,6 +2,7 @@
 import { useState } from "react"
 import AppShell, { useUser } from "@/components/AppShell"
 import PatientPicker from "@/components/PatientPicker"
+import { minutesBetween, PageHeader, Tile, useDuration, useNow, useViewMode } from "@/components/view"
 import { api } from "@/lib/api"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
@@ -64,6 +65,13 @@ function Emergency() {
   const billing = admin || role === "RECEPTIONIST" || role === "ACCOUNTANT"
   const canCustomPrice = admin || role === "ACCOUNTANT"
 
+  const { detailed } = useViewMode()
+  const duration = useDuration()
+  const now = useNow()
+  const [intakeOpen, setIntakeOpen] = useState(false)
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [vital, setVital] = useState({ bp: "", hr: "", spo2: "", temp: "" })
+  const [last, setLast] = useState<ErResponse | null>(null)
   const [tick, setTick] = useState(0)
   const [tab, setTab] = useState<"active" | "history">("active")
   const [search, setSearch] = useState("")
@@ -90,6 +98,9 @@ function Emergency() {
   const data = useApi<ErResponse>("/emergency", tick)
   const branches = useApi<{ id: string; name: string }[]>(role === "SUPER_ADMIN" ? "/branches" : null)
   const services = useApi<ServiceItem[]>(billing ? "/services" : null)
+  // Keep the board on screen while it reloads, so typing in a case is not interrupted.
+  if (data.data && data.data !== last) setLast(data.data)
+  const board = data.data ?? last
 
   async function send(path: string, method: "POST" | "PATCH", body: object, after?: () => void, okMsg?: string) {
     setError("")
@@ -104,10 +115,21 @@ function Emergency() {
     }
   }
 
+  const vitalsText = [
+    vital.bp && `BP ${vital.bp}`,
+    vital.hr && `HR ${vital.hr}`,
+    vital.spo2 && `SpO2 ${vital.spo2}%`,
+    vital.temp && `T ${vital.temp}C`,
+    form.vitals.trim(),
+  ]
+    .filter(Boolean)
+    .join(", ")
+    .slice(0, 300)
+
   async function intake() {
     const payload =
       mode === "existing"
-        ? { patientId: patient?.id, triageLevel: form.triageLevel, arrivalMode: form.arrivalMode, chiefComplaint: form.chiefComplaint, vitals: form.vitals || undefined }
+        ? { patientId: patient?.id, triageLevel: form.triageLevel, arrivalMode: form.arrivalMode, chiefComplaint: form.chiefComplaint, vitals: vitalsText || undefined }
         : {
             branchId: form.branchId || undefined,
             quickPatient: {
@@ -119,7 +141,7 @@ function Emergency() {
             triageLevel: form.triageLevel,
             arrivalMode: form.arrivalMode,
             chiefComplaint: form.chiefComplaint,
-            vitals: form.vitals || undefined,
+            vitals: vitalsText || undefined,
           }
     await send(
       "/emergency",
@@ -128,6 +150,8 @@ function Emergency() {
       () => {
         setPatient(null)
         setForm({ ...form, fullName: "", phone: "", chiefComplaint: "", vitals: "" })
+        setVital({ bp: "", hr: "", spo2: "", temp: "" })
+        setIntakeOpen(false)
       },
       t("Emergency case registered.", "የድንገተኛ ጉዳይ ተመዝግቧል"),
     )
@@ -155,7 +179,7 @@ function Emergency() {
     return lang === "am" ? map[s][1] : map[s][0]
   }
 
-  const c = data.data?.counts
+  const c = board?.counts
   const q = search.trim().toLowerCase()
   const matchCase = (item: ErCase) =>
     (!triageFilter || item.triageLevel === triageFilter) &&
@@ -164,8 +188,8 @@ function Emergency() {
       (item.patient.fullNameAm?.toLowerCase().includes(q) ?? false) ||
       item.patient.mrn.toLowerCase().includes(q) ||
       item.chiefComplaint.toLowerCase().includes(q))
-  const filteredActive = (data.data?.active ?? []).filter(matchCase)
-  const filteredHistory = (data.data?.history ?? []).filter(matchCase)
+  const filteredActive = (board?.active ?? []).filter(matchCase)
+  const filteredHistory = (board?.history ?? []).filter(matchCase)
 
   const renderBillBox = (item: ErCase) => {
     if (item.invoice && item.invoice.status !== "VOID") {
@@ -219,38 +243,31 @@ function Emergency() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t("Emergency / Casualty", "ድንገተኛ ህክምና")}</h1>
-        <p className="text-sm text-ink/60">{t("Treat first, pay later", "መጀመሪያ ህክምና፣ በኋላ ክፍያ")}</p>
-      </div>
+      <PageHeader title={t("Emergency / Casualty", "ድንገተኛ ህክምና")} hint={t("Treat first, pay later", "መጀመሪያ ህክምና፣ በኋላ ክፍያ")} />
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <div className="card border-l-4 border-l-danger p-4">
-          <p className="text-xs font-medium text-ink/60">{t("Critical (Red)", "አስቸኳይ (ቀይ)")}</p>
-          <p className="mt-1 text-2xl font-bold text-danger">{c?.RED ?? 0}</p>
-        </div>
-        <div className="card border-l-4 border-l-accent p-4">
-          <p className="text-xs font-medium text-ink/60">{t("Urgent (Yellow)", "አጣዳፊ (ቢጫ)")}</p>
-          <p className="mt-1 text-2xl font-bold text-accent-dark">{c?.YELLOW ?? 0}</p>
-        </div>
-        <div className="card border-l-4 border-l-success p-4">
-          <p className="text-xs font-medium text-ink/60">{t("Standard (Green)", "መደበኛ (አረንጓዴ)")}</p>
-          <p className="mt-1 text-2xl font-bold text-success">{c?.GREEN ?? 0}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-xs font-medium text-ink/60">{t("Waiting", "በመጠበቅ ላይ")}</p>
-          <p className="mt-1 text-2xl font-bold">{c?.waiting ?? 0}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-xs font-medium text-ink/60">{t("In treatment", "በህክምና ላይ")}</p>
-          <p className="mt-1 text-2xl font-bold text-primary">{c?.inTreatment ?? 0}</p>
-        </div>
+        {(
+          [
+            ["RED", "text-danger"],
+            ["YELLOW", "text-accent-dark"],
+            ["GREEN", "text-success"],
+          ] as const
+        ).map(([level, tone]) => (
+          <Tile key={level} label={triageLabel(level)} value={c?.[level] ?? 0} tone={tone} active={triageFilter === level} onClick={() => setTriageFilter(triageFilter === level ? "" : level)} />
+        ))}
+        <Tile label={t("Waiting", "በመጠበቅ ላይ")} value={c?.waiting ?? 0} />
+        <Tile label={t("In treatment", "በህክምና ላይ")} value={c?.inTreatment ?? 0} tone="text-primary" />
       </section>
 
       {error && <ErrorNote message={error} />}
       {message && <p className="rounded-xl bg-success-soft px-4 py-3 text-sm text-success">{message}</p>}
 
-      {canIntake && (
+      {canIntake && !intakeOpen && (
+        <button type="button" className={btnPrimary} onClick={() => setIntakeOpen(true)}>
+          {t("+ New emergency case", "+ አዲስ ድንገተኛ ጉዳይ")}
+        </button>
+      )}
+      {canIntake && intakeOpen && (
         <section className="card space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">{t("Rapid triage intake", "ፈጣን የድንገተኛ ምዝገባ")}</h2>
@@ -260,6 +277,9 @@ function Emergency() {
               </button>
               <button type="button" className={mode === "existing" ? btnPrimary : btnGhost} onClick={() => setMode("existing")}>
                 {t("Existing patient", "ነባር ታካሚ")}
+              </button>
+              <button type="button" className={btnGhost} onClick={() => setIntakeOpen(false)}>
+                {t("Close", "ዝጋ")}
               </button>
             </div>
           </div>
@@ -315,8 +335,20 @@ function Emergency() {
                 <option value="REFERRED">{arrivalLabel("REFERRED")}</option>
               </select>
             </Field>
-            <Field label={t("Triage vitals (optional)", "ምልክቶች (አማራጭ)")} className="sm:col-span-2">
-              <input className={inputClass} placeholder="e.g. BP 90/60, HR 118, SpO2 94%" value={form.vitals} onChange={(e) => setForm({ ...form, vitals: e.target.value })} />
+            {(
+              [
+                ["bp", t("Blood pressure", "የደም ግፊት"), "120/80"],
+                ["hr", t("Pulse", "የልብ ምት"), "80"],
+                ["spo2", t("Oxygen %", "ኦክስጅን %"), "98"],
+                ["temp", t("Temperature", "ሙቀት"), "36.8"],
+              ] as const
+            ).map(([key, label, example]) => (
+              <Field key={key} label={label}>
+                <input className={inputClass} inputMode="decimal" placeholder={example} value={vital[key]} onChange={(e) => setVital({ ...vital, [key]: e.target.value })} maxLength={10} />
+              </Field>
+            ))}
+            <Field label={t("Other observations (optional)", "ሌላ ምልከታ (አማራጭ)")} className="sm:col-span-2 lg:col-span-4">
+              <input className={inputClass} value={form.vitals} onChange={(e) => setForm({ ...form, vitals: e.target.value })} maxLength={200} />
             </Field>
             <Field label={t("Chief complaint", "ዋና ቅሬታ")} className="sm:col-span-2 lg:col-span-3">
               <input className={inputClass} value={form.chiefComplaint} onChange={(e) => setForm({ ...form, chiefComplaint: e.target.value })} />
@@ -332,15 +364,15 @@ function Emergency() {
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className={tab === "active" ? btnPrimary : btnGhost} onClick={() => setTab("active")}>
-          {t("Active ER board", "ንቁ ድንገተኛ ክፍል")} ({data.data?.active.length ?? 0})
+          {t("Active ER board", "ንቁ ድንገተኛ ክፍል")} ({board?.active.length ?? 0})
         </button>
         <button type="button" className={tab === "history" ? btnPrimary : btnGhost} onClick={() => setTab("history")}>
-          {t("Closed cases", "የተዘጉ ጉዳዮች")} ({data.data?.history.length ?? 0})
+          {t("Closed cases", "የተዘጉ ጉዳዮች")} ({board?.history.length ?? 0})
         </button>
       </div>
 
       <SearchBar value={search} onChange={setSearch} placeholder={t("Search patient, MRN or complaint...", "በስም፣ MRN ወይም ቅሬታ ፈልግ...")} countLabel={`${tab === "active" ? filteredActive.length : filteredHistory.length}`}>
-        <select className={`${inputClass} w-auto`} value={triageFilter} onChange={(e) => setTriageFilter(e.target.value as "" | Triage)}>
+        <select className={`${inputClass} w-auto!`} value={triageFilter} onChange={(e) => setTriageFilter(e.target.value as "" | Triage)}>
           <option value="">{t("All triage levels", "ሁሉም ደረጃዎች")}</option>
           <option value="RED">{triageLabel("RED")}</option>
           <option value="YELLOW">{triageLabel("YELLOW")}</option>
@@ -351,7 +383,10 @@ function Emergency() {
       {tab === "active" && (
         <div className="space-y-3">
           {filteredActive.length === 0 && <div className="card p-6 text-sm text-ink/60">{t("No active emergency cases match.", "የሚዛመድ ድንገተኛ ጉዳይ የለም")}</div>}
-          {filteredActive.map((item) => (
+          {filteredActive.map((item) => {
+            const full = detailed || !!expanded[item.id]
+            const waited = minutesBetween(item.arrivedAt, item.seenAt ?? now)
+            return (
             <section key={item.id} className={`card space-y-3 p-5 ${TRIAGE_STYLE[item.triageLevel]}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -364,10 +399,33 @@ function Emergency() {
                     {displayName(lang, item.patient.fullName, item.patient.fullNameAm)} ({item.patient.mrn})
                     {item.patient.bloodGroup ? ` · ${item.patient.bloodGroup}` : ""}
                   </h2>
-                  <p className="text-xs text-ink/60">{t("Arrived", "የደረሱበት")}: {fmtDateTime(item.arrivedAt)}</p>
+                  <p className="text-xs text-ink/60">
+                    {t("Arrived", "የደረሱበት")}: {fmtDateTime(item.arrivedAt)}
+                    {" · "}
+                    <span className={!item.seenAt && item.status === "WAITING" ? "font-bold text-danger" : "font-semibold"}>
+                      {!item.seenAt && item.status === "WAITING" ? t("Waiting", "እየጠበቀ") : item.seenAt ? t("Seen after", "የታየው ከ") : t("In ER", "በድንገተኛ ክፍል")} {duration(waited)}
+                    </span>
+                  </p>
                 </div>
-                {renderBillBox(item)}
+                <div className="flex flex-wrap items-center gap-2">
+                  {clinical && !full && item.status === "WAITING" && (
+                    <button type="button" className={btnPrimary} onClick={() => void send(`/emergency/${item.id}/status`, "PATCH", { status: "IN_TREATMENT" })}>
+                      {t("Start treatment", "ህክምና ጀምር")}
+                    </button>
+                  )}
+                  {!detailed && (
+                    <button type="button" className={btnGhost} aria-expanded={full} onClick={() => setExpanded({ ...expanded, [item.id]: !expanded[item.id] })}>
+                      {full ? t("Less", "አሳንስ") : t("Open case", "ጉዳዩን ክፈት")}
+                    </button>
+                  )}
+                </div>
               </div>
+              {full && (detailed || billing || item.invoice) && <div>{renderBillBox(item)}</div>}
+              {full && item.patient.phone && (
+                <p className="text-xs text-ink/60">
+                  {t("Phone", "ስልክ")}: {item.patient.phone}
+                </p>
+              )}
 
               {item.patient.allergies && (
                 <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm font-semibold text-danger">
@@ -378,7 +436,7 @@ function Emergency() {
               <p className="text-sm"><strong>{t("Complaint", "ቅሬታ")}:</strong> {item.chiefComplaint}</p>
               {item.vitals && <p className="rounded-xl bg-tile px-3 py-2 text-sm"><strong>{t("Vitals", "ምልክቶች")}:</strong> {item.vitals}</p>}
 
-              {item.notes.length > 0 && (
+              {full && item.notes.length > 0 && (
                 <div className="space-y-1">
                   {item.notes.map((raw, idx) => {
                     const n = renderNote(raw)
@@ -391,7 +449,7 @@ function Emergency() {
                 </div>
               )}
 
-              {clinical && (
+              {full && clinical && (
                 <div className="space-y-2 border-t border-border pt-3">
                   <div className="flex flex-wrap gap-2">
                     <input
@@ -454,7 +512,8 @@ function Emergency() {
                 </div>
               )}
             </section>
-          ))}
+            )
+          })}
         </div>
       )}
 

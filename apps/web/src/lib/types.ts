@@ -124,9 +124,13 @@ export interface AppointmentRow {
   status: string
   reason: string | null
   queueNumber: number | null
-  patient: PatientLite
+  priority: boolean
+  durationMin: number
+  createdAt: string
+  checkedInAt: string | null
+  patient: PatientLite & { allergies?: string | null; bloodGroup?: string | null }
   doctor: DoctorRef & { id: string }
-  visit: { id: string; status: string } | null
+  visit: { id: string; status: string; createdAt: string; closedAt: string | null } | null
 }
 
 export interface VisitData extends VisitExtras {

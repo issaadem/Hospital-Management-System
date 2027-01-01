@@ -31,11 +31,12 @@ class FrontDeskController {
         ...scopeBranch(user), scheduledAt: { gte: start, lt: end }, queueNumber: { not: null }, status: { not: 'CANCELLED' },
         ...(user.role === Role.DOCTOR ? { doctor: { userId: user.id } } : {}),
       },
-      orderBy: { queueNumber: 'asc' },
+      orderBy: [{ priority: 'desc' }, { queueNumber: 'asc' }],
       select: {
-        id: true, status: true, queueNumber: true, visit: { select: { status: true } },
-        patient: { select: { fullName: true, fullNameAm: true, mrn: true } },
-        doctor: { select: { user: { select: { fullName: true, fullNameAm: true } } } },
+        id: true, status: true, queueNumber: true, priority: true, scheduledAt: true, checkedInAt: true, reason: true,
+        visit: { select: { id: true, status: true, createdAt: true, closedAt: true } },
+        patient: { select: { fullName: true, fullNameAm: true, mrn: true, gender: true, dateOfBirth: true, allergies: true, phone: true } },
+        doctor: { select: { id: true, specialty: true, user: { select: { fullName: true, fullNameAm: true } } } },
       },
     });
   }
