@@ -50,11 +50,22 @@ function Queue() {
   const column = (title: string, items: Item[]) => (
     <section className="card space-y-2 p-5">
       <h2 className="text-lg font-bold">{title} ({items.length})</h2>
+      {items.length === 0 && <p className="text-sm text-ink/60">{t("No patients here right now.", "አሁን እዚህ ታካሚ የለም")}</p>}
       {items.map((i) => (
-        <p key={i.id} className="rounded-xl bg-tile p-3">
-          <b className="mr-3 text-2xl text-primary">{i.queueNumber}</b>
-          {displayName(lang, i.patient.fullName, i.patient.fullNameAm)} ({i.patient.mrn}) - {displayName(lang, i.doctor.user.fullName, i.doctor.user.fullNameAm)}
-        </p>
+        <div key={i.id} className="flex items-center gap-3 rounded-xl bg-tile p-3">
+          <b className="min-w-8 text-center text-2xl text-primary">{i.queueNumber}</b>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-bold text-ink">
+              {displayName(lang, i.patient.fullName, i.patient.fullNameAm)}{" "}
+              <span className="text-xs font-medium text-ink/60">({i.patient.mrn})</span>
+            </p>
+            {desk && (
+              <p className="truncate text-xs text-ink/60">
+                {t("Doctor", "ሐኪም")}: {displayName(lang, i.doctor.user.fullName, i.doctor.user.fullNameAm)}
+              </p>
+            )}
+          </div>
+        </div>
       ))}
     </section>
   )

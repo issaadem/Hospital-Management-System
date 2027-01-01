@@ -30,4 +30,8 @@ export function ageOf(dob: string): number {
   return ty - y - (tm < m || (tm === m && td < d) ? 1 : 0)
 }
 
-export const displayName = (lang: "am" | "en", fullName: string, fullNameAm?: string | null) => (lang === "am" ? (fullNameAm || fullName) : fullName)
+export const displayName = (lang: "am" | "en", fullName?: string | null, fullNameAm?: string | null) => {
+  const en = fullName?.trim() || ""
+  const am = fullNameAm?.trim() || ""
+  return lang === "am" ? am || en : en || am
+}

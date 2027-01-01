@@ -10,7 +10,7 @@ import { APPT_STATUS, pick } from "@/lib/labels"
 import { displayName, fmtTime, shiftDate, todayAddis } from "@/lib/format"
 import { CLINICAL, FRONT_DESK } from "@/lib/roles"
 import type { AppointmentRow, DoctorListItem, PatientLite } from "@/lib/types"
-import { apptTone, Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, Field, inputClass } from "@/components/ui"
+import { apptTone, Badge, btnDanger, btnGhost, btnPrimary, ErrorNote, Field, inputClass, SearchBar } from "@/components/ui"
 
 function BookingCard({ doctors, onBooked }: { doctors: DoctorListItem[]; onBooked: (date: string) => void }) {
   const { lang, t } = useLang()
@@ -122,6 +122,8 @@ function AppointmentsView() {
   const user = useUser()
   const [date, setDate] = useState(todayAddis)
   const [doctorFilter, setDoctorFilter] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+  const [search, setSearch] = useState("")
   const [tick, setTick] = useState(0)
   const [visitId, setVisitId] = useState<string | null>(null)
   const [error, setError] = useState("")
@@ -131,6 +133,22 @@ function AppointmentsView() {
   const canConsult = CLINICAL.includes(user.role)
   const doctors = useApi<DoctorListItem[]>("/doctors")
   const appts = useApi<AppointmentRow[]>(`/appointments?date=${date}${doctorFilter && !isDoctor ? `&doctorId=${doctorFilter}` : ""}`, tick)
+
+  const allAppts = appts.data ?? []
+  const q = search.trim().toLowerCase()
+  const filteredAppts = allAppts.filter((a) => {
+    const matchStatus = !statusFilter || a.status === statusFilter
+    const pName = a.patient?.fullName?.toLowerCase() ?? ""
+    const pNameAm = a.patient?.fullNameAm?.toLowerCase() ?? ""
+    const mrn = a.patient?.mrn?.toLowerCase() ?? ""
+    const phone = a.patient?.phone?.toLowerCase() ?? ""
+    const reason = a.reason?.toLowerCase() ?? ""
+    const matchQuery = !q || pName.includes(q) || pNameAm.includes(q) || mrn.includes(q) || phone.includes(q) || reason.includes(q)
+    return matchStatus && matchQuery
+  })
+  const waitingCount = allAppts.filter((a) => a.status === "CHECKED_IN").length
+  const inProgressCount = allAppts.filter((a) => a.status === "IN_PROGRESS").length
+  const completedCount = allAppts.filter((a) => a.status === "COMPLETED").length
 
   async function act(id: string, action: "check-in" | "cancel" | "no-show") {
     setError("")
@@ -155,7 +173,15 @@ function AppointmentsView() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">{t("Appointments", "ቀጠሮዎች")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{t("Appointments", "ቀጠሮዎች")}</h1>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <Badge tone="neutral">{t("Total", "ጠቅላላ")}: {allAppts.length}</Badge>
+          <Badge tone="info">{t("Checked in", "ተመዝግቧል")}: {waitingCount}</Badge>
+          <Badge tone="warn">{t("In consultation", "በምርመራ ላይ")}: {inProgressCount}</Badge>
+          <Badge tone="ok">{t("Completed", "ተጠናቋል")}: {completedCount}</Badge>
+        </div>
+      </div>
       <div className={`grid gap-4 ${frontDesk ? "lg:grid-cols-[minmax(0,1fr)_24rem]" : ""} lg:items-start`}>
         <section className="card space-y-4 p-5">
           <div className="flex flex-wrap items-end gap-3">
@@ -177,28 +203,65 @@ function AppointmentsView() {
             <button type="button" onClick={() => setDate(todayAddis())} className={btnGhost}>
               {t("Today", "ዛሬ")}
             </button>
+            <button type="button" onClick={() => setDate(shiftDate(todayAddis(), 1))} className={btnGhost}>
+              {t("Tomorrow", "ነገ")}
+            </button>
           </div>
+          <SearchBar
+            value={search}
+            onChange={setSearch}
+            placeholder={t("Search patient name, MRN, phone or reason...", "በታካሚ ስም፣ MRN፣ ስልክ ወይም ምክንያት ፈልግ...")}
+            countLabel={`${filteredAppts.length}`}
+          >
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-auto`}>
+              <option value="">{t("All statuses", "ሁሉም ሁኔታዎች")}</option>
+              {Object.keys(APPT_STATUS).map((s) => (
+                <option key={s} value={s}>
+                  {pick(APPT_STATUS, s, lang)}
+                </option>
+              ))}
+            </select>
+          </SearchBar>
           <ErrorNote message={error} />
           {appts.loading && <p className="text-sm text-ink/60">{t("Loading...", "በመጫን ላይ...")}</p>}
-          {appts.data && appts.data.length === 0 && <p className="text-sm text-ink/60">{t("No appointments on this day.", "በዚህ ቀን ቀጠሮ የለም")}</p>}
+          {appts.data && filteredAppts.length === 0 && <p className="text-sm text-ink/60">{t("No appointments match.", "በዚህ ቀን ቀጠሮ የለም")}</p>}
           <div className="space-y-3">
-            {appts.data?.map((a) => (
-              <div key={a.id} className="space-y-2 rounded-2xl border border-border bg-tile/40 p-4">
+            {filteredAppts.map((a) => {
+              const patientName = displayName(lang, a.patient?.fullName, a.patient?.fullNameAm) || t("Unnamed patient", "ስም ያልተመዘገበ ታካሚ")
+              const doctorName = displayName(lang, a.doctor?.user?.fullName, a.doctor?.user?.fullNameAm)
+              return (
+              <div key={a.id} className="space-y-2.5 rounded-2xl border border-border bg-tile/40 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-xl bg-primary px-3 py-1.5 text-sm font-bold text-on-primary">{fmtTime(a.scheduledAt)}</span>
                     {a.queueNumber !== null && (
-                      <span className="rounded-full bg-peach px-3 py-1 text-xs font-bold">
-                        {t("Queue", "ተራ")} {a.queueNumber}
+                      <span className="rounded-full bg-peach px-3 py-1 text-xs font-bold text-accent-dark">
+                        {t("Queue", "ተራ")} #{a.queueNumber}
                       </span>
                     )}
+                    <Badge tone="neutral">{a.patient.mrn}</Badge>
                   </div>
                   <Badge tone={apptTone(a.status)}>{pick(APPT_STATUS, a.status, lang)}</Badge>
                 </div>
-                <p className="text-sm">
-                  <strong>{displayName(lang, a.patient.fullName, a.patient.fullNameAm)}</strong> ({a.patient.mrn}) - {displayName(lang, a.doctor.user.fullName, a.doctor.user.fullNameAm)}
-                </p>
-                {a.reason && <p className="text-sm text-ink/70">{a.reason}</p>}
+                <div className="space-y-0.5">
+                  <p className="text-base font-bold text-ink">
+                    <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide text-ink/50">{t("Patient", "ታካሚ")}:</span>
+                    {patientName}
+                    {lang === "am" && a.patient.fullNameAm?.trim() && a.patient.fullName?.trim() && a.patient.fullNameAm.trim() !== a.patient.fullName.trim() && (
+                      <span className="ml-2 text-xs font-normal text-ink/55">({a.patient.fullName})</span>
+                    )}
+                  </p>
+                  <p className="text-xs text-ink/60">
+                    {a.patient.phone ? `${a.patient.phone}` : t("No phone", "ስልክ የለም")}
+                    {!isDoctor && doctorName ? ` · ${t("Doctor", "ሐኪም")}: ${doctorName}` : ""}
+                  </p>
+                </div>
+                {a.reason && (
+                  <p className="rounded-xl bg-surface px-3 py-2 text-sm text-ink/80">
+                    <span className="mr-1 text-xs font-semibold text-ink/50">{t("Reason", "ምክንያት")}:</span>
+                    {a.reason}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {frontDesk && a.status === "SCHEDULED" && (
                     <>
@@ -227,7 +290,8 @@ function AppointmentsView() {
                   )}
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         </section>
         {frontDesk && (
