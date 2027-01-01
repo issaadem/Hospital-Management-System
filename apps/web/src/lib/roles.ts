@@ -19,13 +19,13 @@ export const ADMINS: RoleCode[] = ["SUPER_ADMIN", "BRANCH_ADMIN"]
 export const FRONT_DESK: RoleCode[] = [...ADMINS, "RECEPTIONIST", "NURSE"]
 export const CLINICAL: RoleCode[] = [...ADMINS, "DOCTOR", "NURSE"]
 export const BILLING: RoleCode[] = [...ADMINS, "RECEPTIONIST", "ACCOUNTANT"]
+export const ANALYTICS: RoleCode[] = [...ADMINS, "ACCOUNTANT", "HR_OFFICER", "DOCTOR"]
 const STAFF: RoleCode[] = [...ADMINS, "DOCTOR", "NURSE", "RECEPTIONIST", "PHARMACIST", "LAB_TECHNICIAN", "ACCOUNTANT", "HR_OFFICER"]
 const ALL: RoleCode[] = [...STAFF, "PATIENT"]
 
 export const NAV: { href: string; en: string; am: string; icon: IconName; group: "overview" | "clinical" | "ops"; roles: RoleCode[] }[] = [
   { href: "/dashboard", en: "Dashboard", am: "ዳሽቦርድ", icon: "dashboard", group: "overview", roles: ALL },
   { href: "/portal", en: "Patient portal", am: "የታካሚ ፖርታል", icon: "portal", group: "overview", roles: [...ADMINS, "PATIENT"] },
-  { href: "/analytics", en: "Analytics", am: "ትንታኔ", icon: "analytics", group: "overview", roles: [...ADMINS, "ACCOUNTANT", "HR_OFFICER", "DOCTOR"] },
   { href: "/patients", en: "Patients", am: "ታካሚዎች", icon: "patients", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR", "ACCOUNTANT"] },
   { href: "/appointments", en: "Appointments", am: "ቀጠሮዎች", icon: "appointments", group: "clinical", roles: [...ADMINS, "RECEPTIONIST", "NURSE", "DOCTOR"] },
   { href: "/queue", en: "Queue", am: "ወረፋ", icon: "queue", group: "clinical", roles: [...FRONT_DESK, "DOCTOR"] },
