@@ -250,6 +250,19 @@ model Patient {
   allergies             String?
   insuranceProvider     String?  @map("insurance_provider")
   insuranceNumber       String?  @map("insurance_number")
+  email                 String?
+  maritalStatus         String?  @map("marital_status")
+  occupation            String?
+  preferredLanguage     String?  @map("preferred_language")
+  city                  String?
+  subCity               String?  @map("sub_city")
+  woreda                String?
+  houseNumber           String?  @map("house_number")
+  emergencyContactRelation String?  @map("emergency_contact_relation")
+  chronicConditions     String?  @map("chronic_conditions")
+  currentMedications    String?  @map("current_medications")
+  pastSurgeries         String?  @map("past_surgeries")
+  familyHistory         String?  @map("family_history")
   isActive              Boolean  @default(true) @map("is_active")
   userId                String?  @unique @map("user_id") @db.Uuid
   createdById           String?  @map("created_by_id") @db.Uuid

@@ -22,6 +22,18 @@ const DOCTOR_REF = {
 
 const opt = (value?: string | null): string | null => value?.trim() || null;
 
+const EXTRA_FIELDS = [
+  'email', 'maritalStatus', 'occupation', 'preferredLanguage', 'city', 'subCity', 'woreda', 'houseNumber', 'emergencyContactRelation',
+] as const;
+const HISTORY_FIELDS = ['chronicConditions', 'currentMedications', 'pastSurgeries', 'familyHistory'] as const;
+
+function forRole<T extends Record<string, unknown>>(role: Role, patient: T): T {
+  if (CLINICAL.includes(role)) return patient;
+  const copy: Record<string, unknown> = { ...patient };
+  for (const key of HISTORY_FIELDS) delete copy[key];
+  return copy as T;
+}
+
 function parseDob(value: string): Date {
   if (!isValidDate(value) || value > todayAddis() || value < '1900-01-01') throw new BadRequestException('Date of birth is not valid.');
   return new Date(value);
@@ -38,6 +50,9 @@ export class PatientsService {
     const dateOfBirth = parseDob(dto.dateOfBirth);
     const phone = normalizePhone(dto.phone);
     const emergencyContactPhone = normalizePhone(dto.emergencyContactPhone);
+    const extra: Partial<Record<(typeof EXTRA_FIELDS)[number] | (typeof HISTORY_FIELDS)[number], string | null>> = {};
+    for (const key of EXTRA_FIELDS) extra[key] = opt(dto[key]);
+    if (CLINICAL.includes(actor.role)) for (const key of HISTORY_FIELDS) extra[key] = opt(dto[key]);
 
     // The counter lives on the branch row, so every branch numbers its own patients: MAIN-1, MAIN-2, BOLE-1 ...
     const patient = await this.prisma.$transaction(async (tx) => {
@@ -48,12 +63,12 @@ export class PatientsService {
           gender: dto.gender, dateOfBirth, phone, nationalId: opt(dto.nationalId), address: opt(dto.address),
           emergencyContactName: opt(dto.emergencyContactName), emergencyContactPhone, bloodGroup: dto.bloodGroup ?? null,
           allergies: opt(dto.allergies), insuranceProvider: opt(dto.insuranceProvider), insuranceNumber: opt(dto.insuranceNumber),
-          createdById: actor.id,
+          createdById: actor.id, ...extra,
         },
       });
     });
     await this.audit.log({ userId: actor.id, branchId, action: 'PATIENT_CREATED', entity: 'Patient', entityId: patient.id, ip, metadata: { mrn: patient.mrn } });
-    return patient;
+    return forRole(actor.role, patient);
   }
 
   async list(actor: AuthUser, q?: string, branchId?: string, limit?: string) {
@@ -107,7 +122,7 @@ export class PatientsService {
         : Promise.resolve(undefined),
     ]);
     await this.audit.log({ userId: actor.id, branchId: patient.branchId, action: 'PATIENT_VIEWED', entity: 'Patient', entityId: patient.id, ip });
-    return { ...patient, appointments, visits };
+    return { ...forRole(actor.role, patient), appointments, visits };
   }
 
   async update(actor: AuthUser, id: string, dto: UpdatePatientDto, ip: string | null) {
@@ -127,8 +142,10 @@ export class PatientsService {
     if (dto.allergies !== undefined) data.allergies = opt(dto.allergies);
     if (dto.insuranceProvider !== undefined) data.insuranceProvider = opt(dto.insuranceProvider);
     if (dto.insuranceNumber !== undefined) data.insuranceNumber = opt(dto.insuranceNumber);
+    for (const key of EXTRA_FIELDS) if (dto[key] !== undefined) data[key] = opt(dto[key]);
+    if (CLINICAL.includes(actor.role)) for (const key of HISTORY_FIELDS) if (dto[key] !== undefined) data[key] = opt(dto[key]);
     const updated = await this.prisma.patient.update({ where: { id }, data });
     await this.audit.log({ userId: actor.id, branchId: existing.branchId, action: 'PATIENT_UPDATED', entity: 'Patient', entityId: id, ip, metadata: { fields: Object.keys(data) } });
-    return updated;
+    return forRole(actor.role, updated);
   }
 }

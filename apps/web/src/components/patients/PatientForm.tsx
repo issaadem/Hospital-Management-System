@@ -4,15 +4,18 @@ import { useUser } from "@/components/AppShell"
 import { api, ApiError } from "@/lib/api"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
-import { BLOOD_GROUPS, GENDER, pick } from "@/lib/labels"
+import { BLOOD_GROUPS, GENDER, LANGUAGE, MARITAL, pick } from "@/lib/labels"
 import { displayName, fmtDate } from "@/lib/format"
+import { CLINICAL } from "@/lib/roles"
 import type { PatientLite, PatientRecord } from "@/lib/types"
 import { btnGhost, btnPrimary, ErrorNote, Field, inputClass } from "@/components/ui"
 
-const KEYS = ["fullName", "fullNameAm", "gender", "dateOfBirth", "phone", "nationalId", "address", "emergencyContactName", "emergencyContactPhone", "bloodGroup", "allergies", "insuranceProvider", "insuranceNumber", "branchId"] as const
+const KEYS = ["fullName", "fullNameAm", "gender", "dateOfBirth", "phone", "nationalId", "address", "emergencyContactName", "emergencyContactPhone", "bloodGroup", "allergies", "insuranceProvider", "insuranceNumber", "email", "maritalStatus", "occupation", "preferredLanguage", "city", "subCity", "woreda", "houseNumber", "emergencyContactRelation", "chronicConditions", "currentMedications", "pastSurgeries", "familyHistory", "branchId"] as const
 type K = (typeof KEYS)[number]
 type FormState = Record<K, string>
-const OPTIONAL: K[] = ["fullNameAm", "phone", "nationalId", "address", "emergencyContactName", "emergencyContactPhone", "allergies", "insuranceProvider", "insuranceNumber"]
+const OPTIONAL: K[] = ["fullNameAm", "phone", "nationalId", "address", "emergencyContactName", "emergencyContactPhone", "allergies", "insuranceProvider", "insuranceNumber", "email", "occupation", "city", "subCity", "woreda", "houseNumber", "emergencyContactRelation"]
+const HISTORY: K[] = ["chronicConditions", "currentMedications", "pastSurgeries", "familyHistory"]
+const CHOICES: K[] = ["maritalStatus", "preferredLanguage"]
 
 function fromPatient(p?: PatientRecord): FormState {
   const rec = (p ?? {}) as unknown as Record<string, unknown>
@@ -29,6 +32,7 @@ export default function PatientForm({ patient, onSaved, onCancel }: { patient?: 
   const { lang, t } = useLang()
   const user = useUser()
   const creating = !patient
+  const clinical = CLINICAL.includes(user.role)
   const [f, setF] = useState<FormState>(() => fromPatient(patient))
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -39,7 +43,8 @@ export default function PatientForm({ patient, onSaved, onCancel }: { patient?: 
 
   function body() {
     const b: Record<string, unknown> = { fullName: f.fullName.trim(), gender: f.gender, dateOfBirth: f.dateOfBirth }
-    for (const k of OPTIONAL) {
+    for (const k of CHOICES) if (f[k] || !creating) b[k] = f[k] || null
+    for (const k of clinical ? [...OPTIONAL, ...HISTORY] : OPTIONAL) {
       const v = f[k].trim()
       if (v || !creating) b[k] = v
     }
@@ -99,6 +104,25 @@ export default function PatientForm({ patient, onSaved, onCancel }: { patient?: 
     </Field>
   )
 
+  const choice = (key: K, label: string, map: typeof MARITAL) => (
+    <Field label={label}>
+      <select value={f[key]} onChange={(e) => set(key, e.target.value)} className={inputClass}>
+        <option value="">{t("Not recorded", "አልተመዘገበም")}</option>
+        {Object.keys(map).map((v) => (
+          <option key={v} value={v}>
+            {pick(map, v, lang)}
+          </option>
+        ))}
+      </select>
+    </Field>
+  )
+  const area = (key: K, label: string) => (
+    <Field label={label}>
+      <textarea value={f[key]} onChange={(e) => set(key, e.target.value)} className={inputClass} rows={3} maxLength={1000} />
+    </Field>
+  )
+  const heading = (label: string) => <h3 className="border-b border-border pb-1 font-bold sm:col-span-2">{label}</h3>
+
   return (
     <form onSubmit={submit} className="space-y-4">
       <h2 className="text-lg font-bold">{creating ? t("Register a patient", "አዲስ ታካሚ ይመዝግቡ") : t("Edit patient", "የታካሚ መረጃ ያስተካክሉ")}</h2>
@@ -117,6 +141,7 @@ export default function PatientForm({ patient, onSaved, onCancel }: { patient?: 
       )}
 
       <div className="grid gap-3 sm:grid-cols-2">
+        {heading(t("Personal details", "የግል መረጃ"))}
         {txt("fullName", t("Full name", "ሙሉ ስም"))}
         {txt("fullNameAm", t("Name in Amharic (optional)", "ስም በአማርኛ (አማራጭ)"))}
         <Field label={t("Gender", "ፆታ")}>
@@ -129,11 +154,26 @@ export default function PatientForm({ patient, onSaved, onCancel }: { patient?: 
           </div>
         </Field>
         {txt("dateOfBirth", t("Date of birth", "የትውልድ ቀን"), "", "date")}
-        {phone("phone", t("Phone", "ስልክ"))}
+        {choice("maritalStatus", t("Marital status", "የጋብቻ ሁኔታ"), MARITAL)}
+        {txt("occupation", t("Occupation", "ስራ"))}
+        {choice("preferredLanguage", t("Preferred language", "ተመራጭ ቋንቋ"), LANGUAGE)}
         {txt("nationalId", t("National ID (optional)", "የመታወቂያ ቁጥር (አማራጭ)"))}
-        {txt("address", t("Address", "አድራሻ"), "sm:col-span-2")}
-        {txt("emergencyContactName", t("Emergency contact name", "የድንገተኛ ጊዜ ተጠሪ ስም"))}
-        {phone("emergencyContactPhone", t("Emergency contact phone", "የድንገተኛ ጊዜ ተጠሪ ስልክ"))}
+
+        {heading(t("Contact and address", "አድራሻ"))}
+        {phone("phone", t("Phone", "ስልክ"))}
+        {txt("email", t("Email", "ኢሜይል"), "", "email")}
+        {txt("city", t("City", "ከተማ"))}
+        {txt("subCity", t("Sub-city", "ክፍለ ከተማ"))}
+        {txt("woreda", t("Woreda", "ወረዳ"))}
+        {txt("houseNumber", t("House number", "የቤት ቁጥር"))}
+        {txt("address", t("Address notes", "ተጨማሪ አድራሻ"), "sm:col-span-2")}
+
+        {heading(t("Emergency contact", "የድንገተኛ ጊዜ ተጠሪ"))}
+        {txt("emergencyContactName", t("Name", "ስም"))}
+        {txt("emergencyContactRelation", t("Relationship", "ዝምድና"))}
+        {phone("emergencyContactPhone", t("Phone", "ስልክ"))}
+
+        {heading(t("Medical and insurance", "ህክምና እና ኢንሹራንስ"))}
         <Field label={t("Blood group", "የደም ዓይነት")}>
           <select value={f.bloodGroup} onChange={(e) => set("bloodGroup", e.target.value)} className={inputClass}>
             <option value="">{t("Unknown", "አይታወቅም")}</option>
@@ -147,6 +187,14 @@ export default function PatientForm({ patient, onSaved, onCancel }: { patient?: 
         {txt("allergies", t("Allergies", "አለርጂ"))}
         {txt("insuranceProvider", t("Insurance provider", "የኢንሹራንስ ድርጅት"))}
         {txt("insuranceNumber", t("Insurance number", "የኢንሹራንስ ቁጥር"))}
+        {clinical && (
+          <>
+            {area("chronicConditions", t("Chronic conditions", "ስር የሰደዱ በሽታዎች"))}
+            {area("currentMedications", t("Current medications", "አሁን የሚወስዳቸው መድሃኒቶች"))}
+            {area("pastSurgeries", t("Past surgeries", "የቀድሞ ቀዶ ጥገናዎች"))}
+            {area("familyHistory", t("Family history", "የቤተሰብ የጤና ታሪክ"))}
+          </>
+        )}
       </div>
 
       {dups.length > 0 && (

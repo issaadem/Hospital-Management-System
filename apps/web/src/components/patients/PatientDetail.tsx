@@ -1,13 +1,13 @@
 "use client"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useUser } from "@/components/AppShell"
 import PatientForm from "@/components/patients/PatientForm"
 import VisitPanel from "@/components/VisitPanel"
 import { useApi } from "@/lib/useApi"
 import { useLang } from "@/lib/lang"
-import { APPT_STATUS, GENDER, pick } from "@/lib/labels"
+import { APPT_STATUS, GENDER, LANGUAGE, MARITAL, pick } from "@/lib/labels"
 import { ageOf, displayName, fmtDate, fmtDateTime } from "@/lib/format"
-import { FRONT_DESK } from "@/lib/roles"
+import { CLINICAL, FRONT_DESK } from "@/lib/roles"
 import type { PatientDetailData } from "@/lib/types"
 import { apptTone, Badge, btnGhost } from "@/components/ui"
 
@@ -17,6 +17,15 @@ function Row({ label, value }: { label: string; value: string | null | undefined
       <dt className="text-xs text-ink/60">{label}</dt>
       <dd className="text-sm font-medium">{value || "-"}</dd>
     </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="card p-5 sm:p-6">
+      <h3 className="mb-4 font-bold">{title}</h3>
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">{children}</dl>
+    </section>
   )
 }
 
@@ -46,18 +55,28 @@ export default function PatientDetail({ id, onBack }: { id: string; onBack: () =
     )
   }
 
+  const name = displayName(lang, p.fullName, p.fullNameAm)
+
   return (
     <div className="space-y-4">
+      <button type="button" onClick={onBack} className="text-sm font-semibold text-primary hover:underline">
+        ← {t("Back to patients", "ወደ ታካሚዎች ተመለስ")}
+      </button>
+
       <div className="card space-y-4 p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <button type="button" onClick={onBack} className="mb-2 text-sm font-semibold text-primary hover:underline lg:hidden">
-              {t("Back to list", "ወደ ዝርዝር ተመለስ")}
-            </button>
-            <h2 className="text-xl font-bold">{displayName(lang, p.fullName, p.fullNameAm)}</h2>
-            <p className="text-sm text-ink/60">
-              {t("MRN", "የመዝገብ ቁጥር")} {p.mrn} - {p.branch.name}
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary text-xl font-bold text-on-primary">{name.charAt(0).toUpperCase()}</span>
+            <div>
+              <h1 className="text-2xl font-bold">{name}</h1>
+              <div className="mt-1 flex flex-wrap gap-2">
+                <Badge tone="info">{p.mrn}</Badge>
+                <Badge>{pick(GENDER, p.gender, lang)}</Badge>
+                <Badge>{ageOf(p.dateOfBirth)} {t("years", "ዓመት")}</Badge>
+                {p.bloodGroup && <Badge tone="warn">{p.bloodGroup}</Badge>}
+                <Badge>{p.branch.name}</Badge>
+              </div>
+            </div>
           </div>
           {FRONT_DESK.includes(user.role) && (
             <button type="button" onClick={() => setEditing(true)} className={btnGhost}>
@@ -70,18 +89,45 @@ export default function PatientDetail({ id, onBack }: { id: string; onBack: () =
             {t("Allergies", "አለርጂ")}: {p.allergies}
           </p>
         )}
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Row label={t("Gender", "ፆታ")} value={pick(GENDER, p.gender, lang)} />
-          <Row label={t("Age", "ዕድሜ")} value={`${ageOf(p.dateOfBirth)}`} />
-          <Row label={t("Date of birth", "የትውልድ ቀን")} value={fmtDate(p.dateOfBirth)} />
-          <Row label={t("Phone", "ስልክ")} value={p.phone} />
-          <Row label={t("Blood group", "የደም ዓይነት")} value={p.bloodGroup} />
-          <Row label={t("National ID", "የመታወቂያ ቁጥር")} value={p.nationalId} />
-          <Row label={t("Address", "አድራሻ")} value={p.address} />
-          <Row label={t("Emergency contact", "የድንገተኛ ጊዜ ተጠሪ")} value={[p.emergencyContactName, p.emergencyContactPhone].filter(Boolean).join(" - ")} />
-          <Row label={t("Insurance", "ኢንሹራንስ")} value={[p.insuranceProvider, p.insuranceNumber].filter(Boolean).join(" - ")} />
-        </dl>
       </div>
+
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <Section title={t("Personal details", "የግል መረጃ")}>
+          <Row label={t("Date of birth", "የትውልድ ቀን")} value={fmtDate(p.dateOfBirth)} />
+          <Row label={t("Marital status", "የጋብቻ ሁኔታ")} value={p.maritalStatus ? pick(MARITAL, p.maritalStatus, lang) : null} />
+          <Row label={t("Occupation", "ስራ")} value={p.occupation} />
+          <Row label={t("Preferred language", "ተመራጭ ቋንቋ")} value={p.preferredLanguage ? pick(LANGUAGE, p.preferredLanguage, lang) : null} />
+          <Row label={t("National ID", "የመታወቂያ ቁጥር")} value={p.nationalId} />
+          <Row label={t("Registered", "የተመዘገበበት")} value={fmtDate(p.createdAt)} />
+        </Section>
+        <Section title={t("Contact and address", "አድራሻ")}>
+          <Row label={t("Phone", "ስልክ")} value={p.phone} />
+          <Row label={t("Email", "ኢሜይል")} value={p.email} />
+          <Row label={t("City", "ከተማ")} value={p.city} />
+          <Row label={t("Sub-city", "ክፍለ ከተማ")} value={p.subCity} />
+          <Row label={t("Woreda", "ወረዳ")} value={p.woreda} />
+          <Row label={t("House number", "የቤት ቁጥር")} value={p.houseNumber} />
+          <Row label={t("Address notes", "ተጨማሪ አድራሻ")} value={p.address} />
+        </Section>
+        <Section title={t("Emergency contact", "የድንገተኛ ጊዜ ተጠሪ")}>
+          <Row label={t("Name", "ስም")} value={p.emergencyContactName} />
+          <Row label={t("Relationship", "ዝምድና")} value={p.emergencyContactRelation} />
+          <Row label={t("Phone", "ስልክ")} value={p.emergencyContactPhone} />
+        </Section>
+        <Section title={t("Insurance", "ኢንሹራንስ")}>
+          <Row label={t("Provider", "ድርጅት")} value={p.insuranceProvider} />
+          <Row label={t("Number", "ቁጥር")} value={p.insuranceNumber} />
+        </Section>
+      </div>
+
+      {CLINICAL.includes(user.role) && (
+        <Section title={t("Medical history", "የህክምና ታሪክ")}>
+          <Row label={t("Chronic conditions", "ስር የሰደዱ በሽታዎች")} value={p.chronicConditions} />
+          <Row label={t("Current medications", "አሁን የሚወስዳቸው መድሃኒቶች")} value={p.currentMedications} />
+          <Row label={t("Past surgeries", "የቀድሞ ቀዶ ጥገናዎች")} value={p.pastSurgeries} />
+          <Row label={t("Family history", "የቤተሰብ የጤና ታሪክ")} value={p.familyHistory} />
+        </Section>
+      )}
 
       <div className="card p-5 sm:p-6">
         <h3 className="mb-3 font-bold">{t("Appointments", "ቀጠሮዎች")}</h3>

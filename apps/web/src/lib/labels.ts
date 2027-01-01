@@ -25,3 +25,17 @@ export const GENDER: L = { MALE: { en: "Male", am: "ወንድ" }, FEMALE: { en: 
 
 export const pick = (map: L, key: string, lang: "am" | "en") => map[key]?.[lang] ?? key
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
+export const MARITAL: L = {
+  SINGLE: { en: "Single", am: "ያላገባ" },
+  MARRIED: { en: "Married", am: "ያገባ" },
+  DIVORCED: { en: "Divorced", am: "የፈታ" },
+  WIDOWED: { en: "Widowed", am: "በሞት የተለየ" },
+}
+export const LANGUAGE: L = {
+  AMHARIC: { en: "Amharic", am: "አማርኛ" },
+  ENGLISH: { en: "English", am: "እንግሊዝኛ" },
+  AFAAN_OROMO: { en: "Afaan Oromo", am: "አፋን ኦሮሞ" },
+  TIGRINYA: { en: "Tigrinya", am: "ትግርኛ" },
+  SOMALI: { en: "Somali", am: "ሶማሊኛ" },
+  OTHER: { en: "Other", am: "ሌላ" },
+}

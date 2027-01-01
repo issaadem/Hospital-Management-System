@@ -8,6 +8,7 @@ export interface PatientLite {
   phone: string | null
   gender?: Gender
   dateOfBirth?: string
+  createdAt?: string
 }
 
 export interface DoctorRef {
@@ -26,6 +27,20 @@ export interface PatientRecord extends PatientLite {
   allergies: string | null
   insuranceProvider: string | null
   insuranceNumber: string | null
+  email: string | null
+  maritalStatus: string | null
+  occupation: string | null
+  preferredLanguage: string | null
+  city: string | null
+  subCity: string | null
+  woreda: string | null
+  houseNumber: string | null
+  emergencyContactRelation: string | null
+  chronicConditions?: string | null
+  currentMedications?: string | null
+  pastSurgeries?: string | null
+  familyHistory?: string | null
+  createdAt: string
   branchId: string
   branch: { code: string; name: string }
 }
