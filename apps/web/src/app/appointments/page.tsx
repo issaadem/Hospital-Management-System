@@ -171,6 +171,18 @@ function AppointmentsView() {
     }
   }
 
+  if (visitId) {
+    return (
+      <VisitPanel
+        visitId={visitId}
+        onClose={() => {
+          setVisitId(null)
+          setTick((n) => n + 1)
+        }}
+      />
+    )
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -304,7 +316,6 @@ function AppointmentsView() {
           />
         )}
       </div>
-      {visitId && <VisitPanel visitId={visitId} onClose={() => setVisitId(null)} onChanged={() => setTick((n) => n + 1)} />}
     </>
   )
 }

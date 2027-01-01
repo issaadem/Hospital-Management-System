@@ -7,12 +7,13 @@ import { scopeBranch } from '../common/scope';
 import { PrescriptionDto, StartVisitDto, UpdateVisitDto } from './dto/visit.dto';
 
 const VISIT_INCLUDE = {
-  patient: { select: { id: true, mrn: true, fullName: true, fullNameAm: true, phone: true, gender: true, dateOfBirth: true, allergies: true, bloodGroup: true } },
+  patient: { select: { id: true, mrn: true, fullName: true, fullNameAm: true, phone: true, gender: true, dateOfBirth: true, allergies: true, bloodGroup: true, chronicConditions: true, currentMedications: true, pastSurgeries: true, familyHistory: true } },
   doctor: { select: { id: true, specialty: true, user: { select: { fullName: true, fullNameAm: true } } } },
   prescriptions: { orderBy: { createdAt: 'asc' } },
+  labOrders: { orderBy: { createdAt: 'asc' }, select: { id: true, testName: true, result: true } },
 } satisfies Prisma.VisitInclude;
 
-const NURSE_FIELDS = ['chiefComplaint', 'temperatureC', 'pulse', 'systolic', 'diastolic', 'respiratoryRate', 'spo2', 'weightKg', 'heightCm'];
+const NURSE_FIELDS = ['chiefComplaint', 'temperatureC', 'pulse', 'systolic', 'diastolic', 'respiratoryRate', 'spo2', 'weightKg', 'heightCm', 'visitType', 'symptomDuration', 'painScore', 'bloodSugar'];
 
 @Injectable()
 export class VisitsService {

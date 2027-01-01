@@ -368,6 +368,16 @@ model Visit {
   examination     String?
   diagnosis       String?
   icdCode         String?     @map("icd_code")
+  visitType            String?     @map("visit_type")
+  symptomDuration      String?     @map("symptom_duration")
+  painScore            Int?        @map("pain_score")
+  bloodSugar           Float?      @map("blood_sugar")
+  reviewOfSystems      String?     @map("review_of_systems")
+  secondaryDiagnosis   String?     @map("secondary_diagnosis")
+  proceduresDone       String?     @map("procedures_done")
+  patientAdvice        String?     @map("patient_advice")
+  referredTo           String?     @map("referred_to")
+  referralReason       String?     @map("referral_reason")
   plan            String?
   followUpDate    DateTime?   @map("follow_up_date") @db.Date
   closedAt        DateTime?   @map("closed_at")

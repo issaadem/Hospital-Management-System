@@ -39,3 +39,8 @@ export const LANGUAGE: L = {
   SOMALI: { en: "Somali", am: "ሶማሊኛ" },
   OTHER: { en: "Other", am: "ሌላ" },
 }
+export const VISIT_TYPE: L = {
+  NEW: { en: "New complaint", am: "አዲስ ህመም" },
+  FOLLOW_UP: { en: "Follow-up", am: "ተከታታይ" },
+  EMERGENCY: { en: "Emergency", am: "ድንገተኛ" },
+}

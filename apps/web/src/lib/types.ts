@@ -9,6 +9,11 @@ export interface PatientLite {
   gender?: Gender
   dateOfBirth?: string
   createdAt?: string
+  city?: string | null
+  bloodGroup?: string | null
+  allergies?: string | null
+  appointments?: { scheduledAt: string }[]
+  visits?: { createdAt: string }[]
 }
 
 export interface DoctorRef {
@@ -45,9 +50,66 @@ export interface PatientRecord extends PatientLite {
   branch: { code: string; name: string }
 }
 
-export interface PatientDetailData extends PatientRecord {
-  appointments: { id: string; scheduledAt: string; status: string; reason: string | null; doctor: DoctorRef }[]
-  visits?: { id: string; createdAt: string; status: string; chiefComplaint: string; diagnosis: string | null; doctor: DoctorRef }[]
+export interface VisitExtras {
+  visitType: string | null
+  symptomDuration: string | null
+  painScore: number | null
+  bloodSugar: number | null
+  reviewOfSystems: string | null
+  secondaryDiagnosis: string | null
+  proceduresDone: string | null
+  patientAdvice: string | null
+  referredTo: string | null
+  referralReason: string | null
+}
+
+export interface LabOrderRef {
+  id: string
+  testName: string
+  result: string | null
+}
+
+export interface Vitals {
+  temperatureC: number | null
+  pulse: number | null
+  systolic: number | null
+  diastolic: number | null
+  respiratoryRate: number | null
+  spo2: number | null
+  weightKg: number | null
+  heightCm: number | null
+}
+
+export interface PatientAppointment {
+  id: string
+  scheduledAt: string
+  status: string
+  reason: string | null
+  durationMin: number
+  queueNumber: number | null
+  checkedInAt: string | null
+  doctor: DoctorRef
+  visit?: { id: string; diagnosis: string | null } | null
+}
+
+export interface PatientVisit extends Vitals, VisitExtras {
+  id: string
+  createdAt: string
+  closedAt: string | null
+  status: string
+  chiefComplaint: string
+  diagnosis: string | null
+  icdCode: string | null
+  plan: string | null
+  followUpDate: string | null
+  doctor: DoctorRef
+  prescriptions: { id: string; drugName: string; dosage: string; frequency: string; duration: string }[]
+  labOrders: LabOrderRef[]
+}
+
+export interface PatientDetailData extends Omit<PatientRecord, "appointments" | "visits"> {
+  appointments: PatientAppointment[]
+  visits?: PatientVisit[]
 }
 
 export interface DoctorListItem {
@@ -67,8 +129,12 @@ export interface AppointmentRow {
   visit: { id: string; status: string } | null
 }
 
-export interface VisitData {
+export interface VisitData extends VisitExtras {
   id: string
+  createdAt: string
+  closedAt: string | null
+  doctor: DoctorRef & { id: string }
+  labOrders: LabOrderRef[]
   status: "OPEN" | "CLOSED"
   chiefComplaint: string
   temperatureC: number | null
@@ -85,7 +151,7 @@ export interface VisitData {
   icdCode: string | null
   plan: string | null
   followUpDate: string | null
-  patient: PatientLite & { gender: Gender; dateOfBirth: string; allergies: string | null; bloodGroup: string | null }
+  patient: PatientLite & { gender: Gender; dateOfBirth: string; allergies: string | null; bloodGroup: string | null; chronicConditions: string | null; currentMedications: string | null; pastSurgeries: string | null; familyHistory: string | null }
   prescriptions: { id: string; drugName: string; dosage: string; frequency: string; duration: string; instructions: string | null }[]
 }
 

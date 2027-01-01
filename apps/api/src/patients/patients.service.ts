@@ -1,12 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
+import { AppointmentStatus, Prisma, Role } from '@prisma/client';
 import { isUUID } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../common/auth-user';
 import { scopeBranch, targetBranch } from '../common/scope';
 import { normalizePhone } from '../common/phone';
-import { isValidDate, todayAddis } from '../common/addis-time';
+import { dayRange, isValidDate, todayAddis } from '../common/addis-time';
 import { CLINICAL } from '../common/role-groups';
 import { CreatePatientDto, UpdatePatientDto } from './dto/patient.dto';
 
@@ -14,6 +14,20 @@ const LIST_SELECT = {
   id: true, mrn: true, fullName: true, fullNameAm: true, gender: true, dateOfBirth: true,
   phone: true, branchId: true, createdAt: true, branch: { select: { code: true } },
 } satisfies Prisma.PatientSelect;
+
+const listSelect = (role: Role) => ({
+  ...LIST_SELECT,
+  city: true,
+  bloodGroup: true,
+  allergies: true,
+  appointments: {
+    where: { status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CHECKED_IN] }, scheduledAt: { gte: dayRange(todayAddis()).start } },
+    orderBy: { scheduledAt: 'asc' },
+    take: 1,
+    select: { scheduledAt: true },
+  },
+  ...(CLINICAL.includes(role) ? { visits: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } } } : {}),
+}) satisfies Prisma.PatientSelect;
 
 const DOCTOR_REF = {
   specialty: true,
@@ -88,7 +102,7 @@ export class PatientsService {
         ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
       ];
     }
-    return this.prisma.patient.findMany({ where, orderBy: { createdAt: 'desc' }, take, select: LIST_SELECT });
+    return this.prisma.patient.findMany({ where, orderBy: { createdAt: 'desc' }, take, select: listSelect(actor.role) });
   }
 
   async duplicates(actor: AuthUser, fullName?: string, dob?: string, phone?: string) {
@@ -112,12 +126,23 @@ export class PatientsService {
     const [appointments, visits] = await Promise.all([
       this.prisma.appointment.findMany({
         where: { patientId: id }, orderBy: { scheduledAt: 'desc' }, take: 10,
-        select: { id: true, scheduledAt: true, status: true, reason: true, doctor: { select: DOCTOR_REF } },
+        select: {
+          id: true, scheduledAt: true, status: true, reason: true, durationMin: true, queueNumber: true, checkedInAt: true,
+          doctor: { select: DOCTOR_REF },
+          ...(CLINICAL.includes(actor.role) ? { visit: { select: { id: true, diagnosis: true } } } : {}),
+        },
       }),
       CLINICAL.includes(actor.role)
         ? this.prisma.visit.findMany({
             where: { patientId: id }, orderBy: { createdAt: 'desc' }, take: 10,
-            select: { id: true, createdAt: true, status: true, chiefComplaint: true, diagnosis: true, doctor: { select: DOCTOR_REF } },
+            select: {
+              id: true, createdAt: true, closedAt: true, status: true, chiefComplaint: true, diagnosis: true, icdCode: true, plan: true, followUpDate: true,
+              temperatureC: true, pulse: true, systolic: true, diastolic: true, respiratoryRate: true, spo2: true, weightKg: true, heightCm: true,
+              visitType: true, symptomDuration: true, painScore: true, bloodSugar: true, reviewOfSystems: true, secondaryDiagnosis: true, proceduresDone: true, patientAdvice: true, referredTo: true, referralReason: true,
+              doctor: { select: DOCTOR_REF },
+              prescriptions: { orderBy: { createdAt: 'asc' }, select: { id: true, drugName: true, dosage: true, frequency: true, duration: true } },
+              labOrders: { orderBy: { createdAt: 'asc' }, select: { id: true, testName: true, result: true } },
+            },
           })
         : Promise.resolve(undefined),
     ]);
